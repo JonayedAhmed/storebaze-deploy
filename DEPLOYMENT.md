@@ -4,9 +4,9 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-11-08 — GitHub Actions is unavailable (account billing
+> **Status, 2026-11-27 — GitHub Actions is unavailable (account billing
 > lock), so CI/CD is temporarily blocked.** Production runs the manual release
-> `manual-20261108-1725`, deployed with the temporary fallback in
+> `manual-20261127-2030`, deployed with the temporary fallback in
 > [§11](#11-temporary-manual-deployment-fallback--github-actions-unavailable).
 > The CI-built `:latest` images of all four services are kept on the droplet
 > on purpose: `:latest` is the tag production returns to. They are **not** a
@@ -14,7 +14,7 @@ and Caddy.
 > database reset and every release since (§11.8). The GitHub Actions → GHCR →
 > `:latest` → production deployment described in §5 remains the
 > normal/default method and resumes as soon as Actions works again (§11.9).
-> An older manual release is removed once its replacement is healthy (§11.8).
+> The droplet keeps the current and the previous manual release (§11.8).
 > Remove this note when CI/CD is back.
 
 ---
@@ -542,8 +542,8 @@ docker compose restart <svc>   # bounce one service
 > normal/default deployment method. Once GitHub billing is restored, stop
 > using the manual fallback and resume CI/CD** (§11.9).
 
-**Status.** In use; twenty releases so far, all end to end as written here, with
-no rollback.
+**Status.** In use; twenty-nine releases so far, all end to end as written here,
+with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
 |---|---|---|---|---|---|
@@ -567,8 +567,60 @@ no rollback.
 | `manual-20261106-2234` | 2026-11-06 | `7886c5b` (not rebuilt) | `5bdd076` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
 | `manual-20261108-0725` | 2026-11-08 | `c340238` | `ac4ac98` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
 | `manual-20261108-1725` | 2026-11-08 | `3a5c700` | `ac4ac98` (not rebuilt) | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
+| `manual-20261113-0957` | 2026-11-13 | `3a5c700` (not rebuilt) | `5440b25` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
+| `manual-20261117-1707` | 2026-11-17 | `9045c94` | `4046aa5` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
+| `manual-20261122-1608` | 2026-11-22 | `9045c94` (not rebuilt) | `13d5d5b` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
+| `manual-20261122-1617` | 2026-11-22 | `9045c94` (not rebuilt) | `a5aac5a` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
+| `manual-20261122-1732` | 2026-11-22 | `467608c` | `27b05c5` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
+| `manual-20261122-1810` | 2026-11-22 | `467608c` (not rebuilt) | `106afa0` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
+| `manual-20261122-1817` | 2026-11-22 | `592ac7a` | `869b9fb` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
+| `manual-20261127-0225` | 2026-11-27 | `592ac7a` (not rebuilt) | `e9f5e9d` | `4554e67` | `e7c2ee7` (not rebuilt) |
+| `manual-20261127-2030` | 2026-11-27 | `592ac7a` (not rebuilt) | `e9f5e9d` (not rebuilt) | `4554e67` (not rebuilt) | `9317e93` |
 
-**Production runs `IMAGE_TAG=manual-20261108-1725`** (2026-11-08 17:28 UTC),
+**Production runs `IMAGE_TAG=manual-20261127-2030`** (2026-11-27 20:31 UTC),
+control-panel only: `9317e93` — two maintenance commits on `main`, nothing
+else. `a806bc3` builds the image on `node:24-alpine` (Node 20 reached end of
+life on 2026-04-30) and `9317e93` moves Next.js from 16.4.3 to 16.4.6: Next's
+build-time advisory check refuses to build 16.4.3, so before this no new
+control-panel image could be built. The diff is the Dockerfile,
+`package.json` and the lockfile. Backend, merchant-fe and landing were
+alias-tagged from `0225` after checking each container runs that exact image,
+and not recreated; Caddy, env files, uploads and the database were not
+touched. Checked before the switch: `next build` of the commit on Node 24
+(every route); the control panel in a real browser against the backend's
+`main` on a throwaway local database — sign-in with password and emailed
+code, then the dashboard, stores and a store, plans and a plan, create store,
+revenue, events and impersonation logs (18 checks); the release image
+(linux/amd64, the commit's revision label, Node v24.22.3, the API URL in the
+bundle, `/login` 200). Checked after: the container runs the image with the
+commit's label on Node v24.22.3, Next.js 16.4.6 ready, restarts 0;
+`control.storebaze.com` `/` 307 → `/login` 200 with its title, and in a
+browser (non-GET requests blocked, no sign-in) the login form, Next 16.4.6,
+no console errors and no failed requests; storebaze.com 200, www 301, api
+`/health` 200, the four demo stores with their own titles and `api 200`.
+Build 31 s, transfer 10 s. GHCR had no image for the commit (Actions still
+builds nothing). `manual-20261127-0225` is the rollback.
+
+Before that, production ran `manual-20261127-0225` (2026-11-27 02:31 UTC):
+landing `4554e67` (Next.js 16.4.6, the support email address, the home page
+and the sign-up and log-in redesign, the header logo scrolling to the top)
+and merchant-fe `e9f5e9d` (the admin's phone tab bar); backend and
+control-panel alias-tagged from `1817`.
+
+Between 2026-11-13 and 2026-11-22, seven releases, recorded here afterwards
+from the notes kept at the time and the image labels still on the droplet:
+`0957` merchant-fe `5440b25` (the admin loader's CSS ships with the page, so a
+refresh no longer flashes the mark); `1707` backend `9045c94` (emails show
+Canadian amounts as CA$) with merchant-fe `4046aa5` (the CA$ formatter,
+Next.js 16.4.6); `1608` merchant-fe `13d5d5b` (the admin redesign); `1617`
+merchant-fe `a5aac5a` (Inventory's single loader); `1732` backend `467608c`
+with merchant-fe `27b05c5` (storefront customers' Continue with Google);
+`1810` merchant-fe `106afa0` (the dashboard setup checklist) and `1817`
+backend `592ac7a` with merchant-fe `869b9fb` (each setup step says what it is
+for). Each recreated only the services it rebuilt; health and the demo
+stores were checked after each.
+
+Before that, production ran `manual-20261108-1725` (2026-11-08 17:28 UTC),
 backend only: `3a5c700` — the Page Builder's AI agent is given the store's
 page Background (white included) and told to leave text colours to the theme
 on it; the onboarding AI's instructions no longer say the shop and checkout
@@ -1151,15 +1203,16 @@ was ever removed.
 > that built it (§11.5, about 20 s per image, no rebuild) and switch to its
 > tag; use `:latest` only as a last resort.
 
-**Older manual releases.** Once a newer manual release is confirmed healthy,
-remove the one before it: the droplet keeps one manual release, the current
-one. (2026-10-21: `manual-20261021-0809` was kept after `manual-20261021-0857`
-went live, as the landing rollback — keeping the previous release by default
-is an open decision.) Remove its four tags by name — never with a prune — and keep `:latest`,
+**Older manual releases.** The droplet keeps **the current and the previous
+manual release**, plus the CI-built `:latest` (owner's decision, 2026-11-22):
+the previous release is the rollback. Once a newer release is confirmed
+healthy, remove the release before the previous one. On 2026-11-27 the
+releases `1608` … `1817` are still on the droplet, awaiting that removal.
+Remove a release's four tags by name — never with a prune — and keep `:latest`,
 which is the CI build, not a manual release:
 
 ```bash
-OLD=manual-YYYYMMDD-HHMM                    # the release before the current one
+OLD=manual-YYYYMMDD-HHMM                    # older than the previous release
 grep '^IMAGE_TAG=' /root/.env               # must NOT be $OLD
 for r in storebaze-merchant-mt-be storebaze-merchant-mt-fe storebaze-landing control-panel; do
   docker rmi ghcr.io/jonayedahmed/$r:$OLD
