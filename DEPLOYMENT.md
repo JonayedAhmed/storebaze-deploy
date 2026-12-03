@@ -4,9 +4,10 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-11-27 — GitHub Actions is unavailable (account billing
+> **Status, 2026-12-03 — GitHub Actions is unavailable (account billing
 > lock), so CI/CD is temporarily blocked.** Production runs the manual release
-> `manual-20261127-2030`, deployed with the temporary fallback in
+> `manual-20261203-0905` (StoreBaze Core: the `mcp` service and the
+> `auth.` / `mcp.` hosts), deployed with the temporary fallback in
 > [§11](#11-temporary-manual-deployment-fallback--github-actions-unavailable).
 > The CI-built `:latest` images of all four services are kept on the droplet
 > on purpose: `:latest` is the tag production returns to. They are **not** a
@@ -52,7 +53,17 @@ and Caddy.
 | `api.storebaze.com` | `backend` | `storebaze-backend` | 5000 |
 | `control.storebaze.com` | `control-panel` | `storebaze-control-panel` | 3000 |
 | `*.storebaze.com` | `merchant-fe` | `storebaze-merchant-frontend` | 3000 |
+| `auth.storebaze.com` (`/oauth/*`, `/.well-known/*` only) | `backend` | `storebaze-backend` | 5000 |
+| `mcp.storebaze.com` | `mcp` | `storebaze-mcp` | 5100 |
 | (reverse proxy) | `caddy` | `storebaze-caddy` | 80/443 |
+
+Since 2026-12-03 (StoreBaze Core, CORE-004): `auth.storebaze.com` is the
+OAuth authorization server AI apps connect through — served by the backend,
+which answers its OAuth routes only at that host; the consent page itself is
+`storebaze.com/connect/*` on the landing. `mcp.storebaze.com` is the MCP
+gateway (connector URL `https://mcp.storebaze.com/mcp`): the backend image
+run as `node mcp-server.js` in its own `mcp` container, with its own env file
+holding only the database and public URLs.
 
 ---
 
@@ -122,6 +133,8 @@ Pointing all of these at the droplet's IP:
 | A | `www` | `<droplet-ip>` | DNS only |
 | A | `api` | `<droplet-ip>` | DNS only |
 | A | `control` | `<droplet-ip>` | DNS only |
+| A | `auth` | `<droplet-ip>` | DNS only — StoreBaze Core (2026-12-03) |
+| A | `mcp` | `<droplet-ip>` | DNS only — StoreBaze Core (2026-12-03) |
 | A | `*` | `<droplet-ip>` | DNS only |
 | A | `ingress` | `<droplet-ip>` | DNS only (used as the CNAME target merchants point their custom domains at — see §5.7) |
 
@@ -130,6 +143,13 @@ Pointing all of these at the droplet's IP:
 > with full-strict mode if desired. The `ingress` record must stay DNS only
 > so merchant DNS resolves directly to the droplet (HTTP-01 challenges and
 > SNI both depend on this).
+>
+> `api`, `auth` and `mcp` must stay **DNS only** and need their own records
+> (a proxied `*` record would otherwise answer for them): the backend and the
+> MCP gateway trust exactly one proxy hop, Caddy (`TRUST_PROXY_HOPS=1`), for
+> client addresses and rate limits. Do not proxy them or change the hop count
+> as a shortcut. Caddy serves `auth.` and `mcp.` with the `*.storebaze.com`
+> wildcard certificate, like `api.` and `control.`.
 
 ### 3.4 Cloudflare API token
 
@@ -173,6 +193,8 @@ cp envs/storebaze-merchant-mt-be/.env.production.template  /root/envs/storebaze-
 cp envs/storebaze-merchant-mt-fe/.env.production.template  /root/envs/storebaze-merchant-mt-fe/.env.production
 cp envs/storebaze-landing/.env.production.template         /root/envs/storebaze-landing/.env.production
 cp envs/control-panel/.env.production.template             /root/envs/control-panel/.env.production
+mkdir -p /root/envs/mcp
+cp envs/mcp/.env.production.template                       /root/envs/mcp/.env.production   # StoreBaze Core MCP gateway
 
 # Lock them down (root-only readable)
 chmod 600 /root/envs/*/.env.production
@@ -182,6 +204,7 @@ nano /root/envs/storebaze-merchant-mt-be/.env.production
 nano /root/envs/storebaze-merchant-mt-fe/.env.production
 nano /root/envs/storebaze-landing/.env.production
 nano /root/envs/control-panel/.env.production
+nano /root/envs/mcp/.env.production    # MONGODB_URI, STORE_BASE_DOMAIN, EVENT_LOG_TTL_DAYS = the backend's own values
 ```
 
 ### 3.7 Compose-level env (`/root/.env`)
@@ -531,6 +554,7 @@ docker compose restart <svc>   # bounce one service
 #   merchant-fe      storebaze-merchant-frontend
 #   landing          storebaze-landing
 #   control-panel    storebaze-control-panel
+#   mcp              storebaze-mcp            (backend image, node mcp-server.js)
 #   caddy            storebaze-caddy
 ```
 
@@ -542,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > normal/default deployment method. Once GitHub billing is restored, stop
 > using the manual fallback and resume CI/CD** (§11.9).
 
-**Status.** In use; twenty-nine releases so far, all end to end as written here,
+**Status.** In use; thirty releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -576,8 +600,43 @@ with no rollback.
 | `manual-20261122-1817` | 2026-11-22 | `592ac7a` | `869b9fb` | `5850cae` (not rebuilt) | `e7c2ee7` (not rebuilt) |
 | `manual-20261127-0225` | 2026-11-27 | `592ac7a` (not rebuilt) | `e9f5e9d` | `4554e67` | `e7c2ee7` (not rebuilt) |
 | `manual-20261127-2030` | 2026-11-27 | `592ac7a` (not rebuilt) | `e9f5e9d` (not rebuilt) | `4554e67` (not rebuilt) | `9317e93` |
+| `manual-20261203-0905` | 2026-12-03 | `e7366f4` (also runs `mcp`) | `4d1172c` | `35a29ab` | `f479045` |
 
-**Production runs `IMAGE_TAG=manual-20261127-2030`** (2026-11-27 20:31 UTC),
+**Production runs `IMAGE_TAG=manual-20261203-0905`** (2026-12-03, switched
+09:31 UTC): **StoreBaze Core** (CORE-004). The four services rebuilt from
+`main` after the Core branches were merged into it — backend `e7366f4`,
+merchant-fe `4d1172c`, landing `35a29ab`, control-panel `f479045` — all on
+Node.js 24.23.0. New: the `mcp` service (the backend image as
+`node mcp-server.js`, its own env file, 384 MiB memory limit, a `/healthz`
+healthcheck), the hosts `auth.storebaze.com` (the backend's OAuth routes
+only) and `mcp.storebaze.com` (DNS-only records, served with the wildcard
+certificate), json-file log rotation (10 MB × 5) on the five app services,
+and two backend env keys (`CORE_ALERT_EMAILS`, `CORE_MCP_HEALTH_URL`). The
+compose file, the Caddyfile and the backend env file were backed up beside
+themselves as `*.bak-20261203` first. Order: backend + `mcp` (the backend
+answered `/api/health` 14 s after the switch, `mcp` healthy 3 s later; demo
+stores up to date at boot, none re-provisioned), then merchant-fe, landing
+and control-panel together 30 s later — the backend and merchant-fe ship
+together because the Page Builder's AI tab now calls
+`/api/ai-sections/converse` — then Caddy **reloaded** (not restarted) with
+the new Caddyfile (§11.11). Checked before the switch: each image started
+once on an isolated network against a throwaway database (health, the
+authorization server's metadata only at its host, the gateway's health,
+protected-resource metadata and 401 without a token, the consent page, the
+renamed AI route in the frontend bundle). Checked after: §11.7; both new
+hosts' TLS and discovery documents; one complete AI-app connection on one
+demo store, as its owner (consent, tokens, tools, a permission step-up,
+refresh rotation, reuse detection, code replay, disconnect — removed
+afterwards); every Core switch off and on against it (refused within 4 s,
+back within 2 s); a test alert, a token-reuse alert and the gateway-down
+alert (the `mcp` container stopped five minutes on purpose; alert after the
+third failed check, "resolved" a minute after it was back); a browser pass
+over the four demo stores and the public sites (81 pages, no errors); no
+log errors, restarts 0, memory 49 % available at idle. GHCR had no image for
+these commits (Actions still builds nothing). `manual-20261127-2030` is the
+rollback (§11.8 — note the Caddy and `mcp` steps).
+
+Before that, production ran `manual-20261127-2030` (2026-11-27 20:31 UTC),
 control-panel only: `9317e93` — two maintenance commits on `main`, nothing
 else. `a806bc3` builds the image on `node:24-alpine` (Node 20 reached end of
 life on 2026-04-30) and `9317e93` moves Next.js from 16.4.3 to 16.4.6: Next's
@@ -882,9 +941,9 @@ therefore holds one current manual release and the CI images, and nothing else
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261108-1725`, all four services | the current manual release | production runs it (the backend was created under this tag, merchant-fe under `0725`, control-panel under `1936`, landing under `0842` — same images) |
-| `…:manual-20261108-0725`, all four services | the previous manual release | the rollback |
-| `…:manual-20261106-2234`, `…:manual-20261105-0842`, `…:manual-20261105-0831`, `…:manual-20261031-0306`, `…:manual-20261030-1936`, `…-1902`, `…-1824`, `…-0650` and `…-0206`, all four services | older releases | not removed yet (§11.8) — waiting for the owner |
+| `…:manual-20261203-0905`, all four services | the current manual release | production runs it (backend and `mcp` from the backend image) |
+| `…:manual-20261127-2030`, all four services | the previous manual release | the rollback |
+| `…:manual-20261127-0225`, `…-1817`, `…-1810`, `…-1732`, `…-1617`, `…-1608`, all four services | older releases | not removed yet (§11.8) — waiting for the owner |
 | `…:latest`, all four services | the last images GitHub Actions built (§11.1) | kept on purpose — the tag production returns to (§11.9), and a last resort only: not a compatible rollback for backend + merchant-fe (§11.8). They are not leftovers: never remove them while the fallback is in use |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 
@@ -1008,7 +1067,7 @@ Backend and merchant-fe share hand-mirrored contracts: when both changed,
 build and deploy both in the same release.
 
 ```bash
-# --- backend: no build args ---------------------------------------------------
+# --- backend: no build args (the same image also runs the `mcp` service) ------
 build storebaze-merchant-mt-be
 
 # --- merchant-fe: the four values next build inlines --------------------------
@@ -1111,15 +1170,22 @@ frontends only once it answers.
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$REL/" /root/.env      # edit /root/.env itself, never the symlink
 docker compose config --images                          # four ghcr images ending :$REL + storebaze-caddy:local
 
-docker compose --dry-run up -d --no-deps --pull never backend    # optional preview: backend only
+docker compose --dry-run up -d --no-deps --pull never backend mcp   # optional preview
 
-docker compose up -d --no-deps --pull never backend
+docker compose up -d --no-deps --pull never backend mcp    # backend rebuilt → mcp too (same image)
 for i in $(seq 1 40); do curl -fsS -m 5 https://api.storebaze.com/api/health && break; sleep 3; done; echo
+docker inspect --format '{{.State.Health.Status}}' storebaze-mcp       # healthy (start period 20 s)
 docker compose logs --tail 40 backend
+docker compose logs --tail 5 mcp                          # mcp_listening, resource https://mcp.storebaze.com/mcp
 # STOP and roll back (§11.8) if health never answers or the log shows a crash loop.
 
 docker compose up -d --no-deps --pull never merchant-fe landing
 ```
+
+The backend and merchant-fe share hand-mirrored contracts and the Page
+Builder's AI route (`/api/ai-sections/converse`): when both changed, recreate
+merchant-fe right after the backend answers. An admin tab opened before the
+release keeps the old bundle until it is reloaded.
 
 Each recreated container is unavailable for a few seconds and Caddy answers
 502 for its hosts meanwhile — the same as a normal deploy. `--no-deps` plus
@@ -1141,8 +1207,8 @@ While the fallback is active:
 On the droplet:
 
 ```bash
-docker compose ps        # five containers Up; backend (healthy); the Next ones say (unhealthy) — see §11.3
-for c in storebaze-backend storebaze-merchant-frontend storebaze-landing storebaze-control-panel; do
+docker compose ps        # six containers Up; backend and mcp (healthy); the Next ones say (unhealthy) — see §11.3
+for c in storebaze-backend storebaze-mcp storebaze-merchant-frontend storebaze-landing storebaze-control-panel; do
   docker inspect --format '{{.Name}} {{.Config.Image}} rev={{index .Config.Labels "org.opencontainers.image.revision"}} restarts={{.RestartCount}}' $c
 done                     # rebuilt services: :$REL, the commit you built, restarts=0
 docker inspect --format 'caddy started {{.State.StartedAt}}' storebaze-caddy    # unchanged — Caddy was not touched
@@ -1174,6 +1240,16 @@ A storefront answers **200 even when its store does not exist** (it renders a
 about a store. The API is the honest signal: an unknown store is
 `404 STORE_NOT_FOUND`.
 
+StoreBaze Core (since `manual-20261203-0905`):
+
+```bash
+curl -sS https://auth.storebaze.com/.well-known/oauth-authorization-server | grep -o '"issuer":"[^"]*"'   # https://auth.storebaze.com
+curl -sS https://mcp.storebaze.com/.well-known/oauth-protected-resource/mcp | grep -o '"resource":"[^"]*"' # https://mcp.storebaze.com/mcp
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://mcp.storebaze.com/mcp            # 401 (no token)
+curl -sS -o /dev/null -w '%{http_code}\n' https://auth.storebaze.com/api/health           # 404 (only /oauth/* and /.well-known/* there)
+curl -sS -o /dev/null -w '%{http_code}\n' https://api.storebaze.com/.well-known/oauth-authorization-server   # 404
+```
+
 Then in a browser: a storefront page, a merchant login to `/admin`, the Page
 Builder opening a page, and the control-panel login.
 
@@ -1186,8 +1262,27 @@ switch in reverse and takes seconds:
 ```bash
 cd /root/storebaze-deploy
 sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<PREV>/' /root/.env    # a release still on the droplet: `latest`, or a kept manual one
-docker compose up -d --no-deps --pull never backend merchant-fe landing
+docker compose up -d --no-deps --pull never backend mcp merchant-fe landing
 ```
+
+**Rolling back to a release older than `manual-20261203-0905`** (before
+StoreBaze Core): those backend images have no `mcp-server.js`, so the `mcp`
+service must go, and the `auth.` / `mcp.` hosts with it:
+
+```bash
+cd /root/storebaze-deploy
+docker compose stop mcp && docker compose rm -f mcp
+cp docker-compose.yml.bak-20261203 docker-compose.yml         # the compose file without mcp
+sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=manual-20261127-2030/' /root/.env
+docker compose up -d --no-deps --pull never backend merchant-fe landing control-panel
+docker cp Caddyfile.bak-20261203 storebaze-caddy:/tmp/Caddyfile.rollback   # §11.11
+docker exec storebaze-caddy caddy reload --config /tmp/Caddyfile.rollback --adapter caddyfile
+cat Caddyfile.bak-20261203 > Caddyfile                        # in place: keep the file's inode
+```
+
+The two `CORE_*` keys in the backend env file are ignored by older backends;
+the `core*` collections in the database stay and are unused. AI apps then
+get a 404 or the storefront at those hosts; nothing else changes.
 
 Then repeat §11.7. `:latest` is also still on GHCR, so
 `docker compose pull` (with `IMAGE_TAG=latest`) restores it if the local copy
@@ -1286,6 +1381,45 @@ would is outside this procedure and needs its own decision.
 |---|---|---|
 | Merchant/customer uploads | `/root/uploads` (bind mount, owned by uid 1001) | `rm`, `chown`, re-mounting, baking into an image |
 | TLS certificates + ACME account | `storebaze_caddy_data` / `storebaze_caddy_config` volumes | `docker compose down -v`, `docker volume rm` / `prune`, `docker system prune --volumes` |
-| Caddy | `storebaze-caddy` container, `/root/storebaze-deploy/Caddyfile` | restart, recreate, rebuild, edit, `git pull` over it |
+| Caddy | `storebaze-caddy` container, `/root/storebaze-deploy/Caddyfile` | restart, recreate, rebuild, `git pull` over it; a Caddyfile change is its own approved change, made only as in §11.11 |
 | Secrets | `/root/envs/*/.env.production`, `/root/.env` | copying off the droplet, printing, editing — the one exception is the `IMAGE_TAG` line of `/root/.env` |
 | Database | MongoDB Atlas (external) | any script, seed or migration run by hand as part of a deploy |
+
+### 11.11 Changing the Caddyfile (reload, never restart)
+
+Done once so far, for StoreBaze Core (2026-12-03: the `auth.` and `mcp.`
+hosts). A Caddyfile change affects every host, so it needs its own approval.
+
+**The bind-mount trap.** `docker-compose.yml` mounts the single file
+`./Caddyfile` into the container. A bind-mounted *file* follows its inode, not
+its name: an editor or tool that saves by writing a new file and renaming it
+over the old one (most editors, `sed -i`, `git checkout`) leaves the running
+container reading the old, now unnamed file. That happened on 2026-09-02 (a
+comment-only edit): until 2026-12-03 the container saw the 09-02 file of a
+minute earlier, not the one on disk. Docker re-binds the path whenever the
+container starts, so a restart would have picked up the file on disk — with
+no warning. Always:
+
+```bash
+cd /root/storebaze-deploy
+cp -p Caddyfile Caddyfile.bak-$(date -u +%Y%m%d)              # the rollback
+# put the new file next to it as Caddyfile.new, then validate it in a
+# throwaway container (no network; the compose env provides the Cloudflare
+# token the DNS module checks):
+docker run --rm --network none --env-file /root/.env \
+  -v /root/storebaze-deploy/Caddyfile.new:/etc/caddy/Caddyfile:ro \
+  --entrypoint caddy storebaze-caddy:local validate --config /etc/caddy/Caddyfile --adapter caddyfile
+# → "Valid configuration"
+
+cat Caddyfile.new > Caddyfile            # in place: same inode (check with stat -c %i before/after)
+docker cp Caddyfile.new storebaze-caddy:/tmp/Caddyfile.current
+docker exec storebaze-caddy caddy reload --config /tmp/Caddyfile.current --adapter caddyfile
+```
+
+Reloading from a copy inside the container works whether or not the mount
+still follows the file on disk; the file on disk is what Caddy loads at its
+next start. `caddy reload` is graceful: no dropped connections, no restart,
+certificates kept. Check the routes Caddy now runs with
+`docker exec storebaze-caddy wget -qO- http://127.0.0.1:2019/config/` (the
+admin API answers inside the container only). Rollback: the same three
+commands with the `.bak` file.

@@ -12,6 +12,8 @@
 #   merchant-fe      storebaze-merchant-frontend       ghcr.io/<owner>/storebaze-merchant-mt-fe
 #   landing          storebaze-landing                 ghcr.io/<owner>/storebaze-landing
 #   control-panel    storebaze-control-panel           ghcr.io/<owner>/control-panel
+#   mcp              storebaze-mcp                     ghcr.io/<owner>/storebaze-merchant-mt-be
+#                                                      (same image, `node mcp-server.js`)
 #   caddy            storebaze-caddy                   (built locally — has DNS plugin)
 #
 # Daily commands
@@ -27,6 +29,7 @@
 #   /root/envs/storebaze-merchant-mt-fe/.env.production
 #   /root/envs/storebaze-landing/.env.production
 #   /root/envs/control-panel/.env.production
+#   /root/envs/mcp/.env.production                          (StoreBaze Core MCP gateway)
 #   /root/uploads/                                          (persistent volume)
 #
 # /root/.env must contain:
@@ -36,6 +39,14 @@
 # ============================================================================
 
 name: storebaze
+
+# Log rotation for the app services (CORE-004). Caddy keeps the daemon default:
+# changing its definition would make compose recreate it.
+x-app-logging: &app-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 services:
   # ============================================================== CADDY =====
@@ -76,6 +87,33 @@ services:
       - /root/uploads:/uploads
     expose:
       - "5000"
+    logging: *app-logging
+    networks:
+      - storebaze_net
+
+  # ===================================================== MCP GATEWAY =====
+  # StoreBaze Core's MCP gateway (mcp.storebaze.com, CORE-004): the backend
+  # image, its own process. Its env file holds the database and public URLs
+  # only — no Stripe, Resend, AI or JWT secrets. No crons run here
+  # (mcp-server.js refuses to start if one is loaded).
+  mcp:
+    image: ghcr.io/${GHCR_OWNER}/storebaze-merchant-mt-be:${IMAGE_TAG:-latest}
+    container_name: storebaze-mcp
+    command: ["node", "mcp-server.js"]
+    restart: unless-stopped
+    env_file:
+      - /root/envs/mcp/.env.production
+    expose:
+      - "5100"
+    mem_limit: 384m
+    healthcheck:
+      # Process + database; the backend also polls it (CORE_MCP_HEALTH_URL).
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:5100/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging: *app-logging
     networks:
       - storebaze_net
 
@@ -90,6 +128,7 @@ services:
       - "3000"
     depends_on:
       - backend
+    logging: *app-logging
     networks:
       - storebaze_net
 
@@ -102,6 +141,7 @@ services:
       - /root/envs/storebaze-landing/.env.production
     expose:
       - "3000"
+    logging: *app-logging
     networks:
       - storebaze_net
 
@@ -116,6 +156,7 @@ services:
       - "3000"
     depends_on:
       - backend
+    logging: *app-logging
     networks:
       - storebaze_net
 

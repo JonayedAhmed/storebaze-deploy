@@ -6,11 +6,14 @@
 #   merchant-fe      → Next.js multi-tenant FE on :3000
 #   landing          → Next.js marketing site on :3000
 #   control-panel    → Next.js super-admin UI on :3000
+#   mcp              → StoreBaze Core MCP gateway on :5100 (backend image)
 #
 # Public routing:
-#   storebaze.com, www.storebaze.com   → landing
+#   storebaze.com, www.storebaze.com   → landing (incl. the consent page /connect/*)
 #   api.storebaze.com                  → backend
 #   control.storebaze.com              → control-panel
+#   auth.storebaze.com                 → backend, /oauth/* and /.well-known/* only
+#   mcp.storebaze.com                  → mcp
 #   *.storebaze.com (any other)        → merchant-fe
 #   {merchant_custom_domain} (Phase 8) → merchant-fe (on-demand TLS, HTTP-01,
 #                                         gated by backend ask endpoint)
@@ -78,6 +81,28 @@ api.storebaze.com {
 control.storebaze.com {
     encode zstd gzip
     reverse_proxy control-panel:3000
+}
+
+# ---------- StoreBaze Core: OAuth authorization server (CORE-004) ----------
+# The backend answers its OAuth routes only at this host (gateways/oauth);
+# only those paths are sent to it, so the rest of the API never appears here.
+# The consent page is storebaze.com/connect/* (landing). DNS-only, like api.
+auth.storebaze.com {
+    encode zstd gzip
+    @oauth path /oauth/* /.well-known/*
+    handle @oauth {
+        reverse_proxy backend:5000
+    }
+    handle {
+        respond 404
+    }
+}
+
+# ---------- StoreBaze Core: MCP gateway (CORE-004) -------------------------
+# Connector URL https://mcp.storebaze.com/mcp (permanent). No `encode`: MCP
+# responses can be event streams, flushed as written. DNS-only, like api.
+mcp.storebaze.com {
+    reverse_proxy mcp:5100
 }
 
 # ---------- Merchant frontend (wildcard tenant subdomains) ------------------

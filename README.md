@@ -16,10 +16,10 @@ built from their own repos:
 
 | File | Purpose |
 |---|---|
-| `docker-compose.yml` | Production stack — pulls 4 images, runs them + Caddy |
+| `docker-compose.yml` | Production stack — pulls 4 images, runs them + the `mcp` gateway (the backend image as `node mcp-server.js`, StoreBaze Core) + Caddy |
 | `Caddyfile` | Reverse-proxy rules + auto-HTTPS + wildcard tenant cert |
 | `caddy/Dockerfile` | Custom Caddy with Cloudflare DNS plugin |
-| `envs/*/.env.production.template` | Per-service env templates (real values live ONLY on the server) |
+| `envs/*/.env.production.template` | Per-service env templates, incl. `envs/mcp/` (real values live ONLY on the server) |
 | `DEPLOYMENT.md` | Full step-by-step deployment guide |
 
 ## Quick start
