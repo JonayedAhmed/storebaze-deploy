@@ -6,8 +6,9 @@ and Caddy.
 
 > **Status, 2026-12-03 — GitHub Actions is unavailable (account billing
 > lock), so CI/CD is temporarily blocked.** Production runs the manual release
-> `manual-20261203-0905` (StoreBaze Core: the `mcp` service and the
-> `auth.` / `mcp.` hosts), deployed with the temporary fallback in
+> `manual-20261203-1838` (StoreBaze Core — the `mcp` service and the
+> `auth.` / `mcp.` hosts since `0905`; alert delivery monitoring since `1838`),
+> deployed with the temporary fallback in
 > [§11](#11-temporary-manual-deployment-fallback--github-actions-unavailable).
 > The CI-built `:latest` images of all four services are kept on the droplet
 > on purpose: `:latest` is the tag production returns to. They are **not** a
@@ -566,7 +567,7 @@ docker compose restart <svc>   # bounce one service
 > normal/default deployment method. Once GitHub billing is restored, stop
 > using the manual fallback and resume CI/CD** (§11.9).
 
-**Status.** In use; thirty releases so far, all end to end as written here,
+**Status.** In use; thirty-one releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -601,8 +602,38 @@ with no rollback.
 | `manual-20261127-0225` | 2026-11-27 | `592ac7a` (not rebuilt) | `e9f5e9d` | `4554e67` | `e7c2ee7` (not rebuilt) |
 | `manual-20261127-2030` | 2026-11-27 | `592ac7a` (not rebuilt) | `e9f5e9d` (not rebuilt) | `4554e67` (not rebuilt) | `9317e93` |
 | `manual-20261203-0905` | 2026-12-03 | `e7366f4` (also runs `mcp`) | `4d1172c` | `35a29ab` | `f479045` |
+| `manual-20261203-1838` | 2026-12-03 | `8391174` (also runs `mcp`) | `4d1172c` (not rebuilt) | `35a29ab` (not rebuilt) | `181cf5a` |
 
-**Production runs `IMAGE_TAG=manual-20261203-0905`** (2026-12-03, switched
+**Production runs `IMAGE_TAG=manual-20261203-1838`** (2026-12-03, switched
+18:41 UTC): StoreBaze Core **alert delivery monitoring**. Backend `8391174`
+(also the `mcp` service) and control-panel `181cf5a` rebuilt; merchant-fe and
+landing alias-tagged from `0905` after checking each container runs that exact
+image, and not recreated. Why: that morning every Core alert email was
+*accepted* by the email provider and none *delivered* — the first bounced, the
+provider then suppressed the address, and StoreBaze counted acceptance as
+success. Now each alert email is tracked until the provider's own status
+settles it (the backend's minute check), and one that is not delivered is
+reported (an error in the backend log, a critical `CORE_ALERT_NOT_DELIVERED`
+event — the control panel's Events page now filters on family `CORE` — and an
+alert emailed to the other alert addresses); `scripts/coreAlertTest.js` waits
+for the real verdict. The backend env file gained a second, independent alert
+address in `CORE_ALERT_EMAILS` (backed up first as `.bak-20261203b`). Backend
+healthy 13 s after the switch, `mcp` 3 s later, demo stores up to date (none
+re-provisioned); control panel serving 1 s after its recreate. Checked before
+the switch: both images started on an isolated network (health, `mcp`, the
+shipped `coreAlertTest.js` against a faked provider — delivered → exit 0,
+suppressed → exit 1 with the event and the raised alert —, the control
+panel's `/login` and its Events filter). Checked after: `coreAlertTest.js` in
+production → **delivered to both alert addresses** (exit 0); a one-off run
+adding the email provider's bounce test address → that one reported
+`NOT DELIVERED (bounced)`, the event logged, the alert raised and its notice
+**delivered to both real addresses** — settled by the backend's own minute
+check —, then the test alert closed by hand; the control panel serving the
+`CORE` filter; §11.7, the Core hosts, no log errors, restarts 0.
+`manual-20261203-0905` is the rollback (same compose file and Caddyfile; the
+second alert address stays harmless for it).
+
+Before that, production ran `manual-20261203-0905` (2026-12-03, switched
 09:31 UTC): **StoreBaze Core** (CORE-004). The four services rebuilt from
 `main` after the Core branches were merged into it — backend `e7366f4`,
 merchant-fe `4d1172c`, landing `35a29ab`, control-panel `f479045` — all on
@@ -941,9 +972,9 @@ therefore holds one current manual release and the CI images, and nothing else
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261203-0905`, all four services | the current manual release | production runs it (backend and `mcp` from the backend image) |
-| `…:manual-20261127-2030`, all four services | the previous manual release | the rollback |
-| `…:manual-20261127-0225`, `…-1817`, `…-1810`, `…-1732`, `…-1617`, `…-1608`, all four services | older releases | not removed yet (§11.8) — waiting for the owner |
+| `…:manual-20261203-1838`, all four services | the current manual release | production runs it (backend and `mcp` from the backend image; merchant-fe and landing created under `0905` — same images) |
+| `…:manual-20261203-0905`, all four services | the previous manual release | the rollback |
+| `…:manual-20261127-2030`, `…-0225`, `…-1817`, `…-1810`, `…-1732`, `…-1617`, `…-1608`, all four services | older releases | not removed yet (§11.8) — waiting for the owner |
 | `…:latest`, all four services | the last images GitHub Actions built (§11.1) | kept on purpose — the tag production returns to (§11.9), and a last resort only: not a compatible rollback for backend + merchant-fe (§11.8). They are not leftovers: never remove them while the fallback is in use |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 
@@ -1248,6 +1279,9 @@ curl -sS https://mcp.storebaze.com/.well-known/oauth-protected-resource/mcp | gr
 curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://mcp.storebaze.com/mcp            # 401 (no token)
 curl -sS -o /dev/null -w '%{http_code}\n' https://auth.storebaze.com/api/health           # 404 (only /oauth/* and /.well-known/* there)
 curl -sS -o /dev/null -w '%{http_code}\n' https://api.storebaze.com/.well-known/oauth-authorization-server   # 404
+# on the droplet: one test alert to every CORE_ALERT_EMAILS address, waiting for the provider's
+# delivery status — exit 0 only when every address got it (since manual-20261203-1838)
+docker exec -w /app storebaze-backend node scripts/coreAlertTest.js "release check"
 ```
 
 Then in a browser: a storefront page, a merchant login to `/admin`, the Page
