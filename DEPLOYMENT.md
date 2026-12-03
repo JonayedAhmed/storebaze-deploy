@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; thirty-one releases so far, all end to end as written here,
+**Status.** In use; thirty-two releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -602,8 +602,27 @@ with no rollback.
 | `manual-20261127-2030` | 2026-11-27 | `592ac7a` (not rebuilt) | `e9f5e9d` (not rebuilt) | `4554e67` (not rebuilt) | `9317e93` |
 | `manual-20261203-0905` | 2026-12-03 | `e7366f4` (also runs `mcp`) | `4d1172c` | `35a29ab` | `f479045` |
 | `manual-20261203-1838` | 2026-12-03 | `8391174` (also runs `mcp`) | `4d1172c` (not rebuilt) | `35a29ab` (not rebuilt) | `181cf5a` |
+| `manual-20261203-1904` | 2026-12-03 | `87da2db` (also runs `mcp`) | `4d1172c` (not rebuilt) | `35a29ab` (not rebuilt) | `181cf5a` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261203-1838`** (2026-12-03, switched
+**Production runs `IMAGE_TAG=manual-20261203-1904`** (2026-12-03, switched
+21:50 UTC), backend only: `87da2db` (also the `mcp` service). The change is
+`eac72d5` — `mcp` is a reserved store subdomain in both lists (sign-up and the
+control panel's store creation), because `mcp.storebaze.com` is the Core
+gateway and a store there would be unreachable; `87da2db` only removes the
+GitHub Actions workflow file. Merchant-fe, landing and control-panel
+alias-tagged from `1838` after checking each container runs that exact image,
+and not recreated. Backend answered `/api/health` 13 s after the switch, `mcp`
+healthy at 16 s; demo stores up to date (none re-provisioned). Checked before
+the switch: the image started on an isolated network (health, `mcp`, the
+subdomain check refusing `mcp` and `MCP`); on the droplet the same image id,
+linux/amd64, Node 24.23.0. Checked after: §11.7 — the public hosts, the four
+demo stores with their own titles, the Core hosts, `coreAlertTest.js`
+delivered to both alert addresses —, `check-subdomain/mcp` → reserved in
+production (a free name still available), no backend or `mcp` log errors,
+restarts 0, every Core switch on. `manual-20261203-1838` is the rollback;
+`0905` removed (§11.8).
+
+Before that, production ran `manual-20261203-1838` (2026-12-03, switched
 18:41 UTC): StoreBaze Core **alert delivery monitoring**. Backend `8391174`
 (also the `mcp` service) and control-panel `181cf5a` rebuilt; merchant-fe and
 landing alias-tagged from `0905` after checking each container runs that exact
@@ -970,8 +989,8 @@ release, nothing else):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261203-1838`, all four services | the current release | production runs it (backend and `mcp` from the backend image; merchant-fe and landing created under `0905` — same images) |
-| `…:manual-20261203-0905`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-03 |
+| `…:manual-20261203-1904`, all four services | the current release | production runs it (backend and `mcp` from the backend image; control-panel created under `1838`, merchant-fe and landing under `0905` — same images) |
+| `…:manual-20261203-1838`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-03 |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
@@ -981,7 +1000,8 @@ images (Oct 1 — older than the 2026-10-09 database reset, never a safe
 rollback), the pre-Core compose / Caddyfile / env backups (the releases they
 belonged to are gone; the compose file and Caddyfile are in this repo's
 history), and an orphaned polling loop left by a 2026-10-30 deploy check.
-Images went from 7.4 GB to 2.0 GB.
+Images went from 7.4 GB to 2.0 GB. After `1904` was healthy, `0905` was
+removed the same way (§11.8).
 
 ### 11.1 Why this exists
 
