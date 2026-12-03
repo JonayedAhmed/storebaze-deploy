@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; thirty-three releases so far, all end to end as written here,
+**Status.** In use; thirty-four releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -604,8 +604,41 @@ with no rollback.
 | `manual-20261203-1838` | 2026-12-03 | `8391174` (also runs `mcp`) | `4d1172c` (not rebuilt) | `35a29ab` (not rebuilt) | `181cf5a` |
 | `manual-20261203-1904` | 2026-12-03 | `87da2db` (also runs `mcp`) | `4d1172c` (not rebuilt) | `35a29ab` (not rebuilt) | `181cf5a` (not rebuilt) |
 | `manual-20261203-2253` | 2026-12-03 | `87da2db` (not rebuilt) | `4d1172c` (not rebuilt) | `b37cbce` | `181cf5a` (not rebuilt) |
+| `manual-20261203-2302` | 2026-12-03 | `87da2db` (not rebuilt) | `2a60da9` | `f6bef51` | `b743ab2` |
 
-**Production runs `IMAGE_TAG=manual-20261203-2253`** (2026-12-03, switched
+**Production runs `IMAGE_TAG=manual-20261203-2302`** (2026-12-03, switched
+23:07 UTC): merchant-fe `2a60da9`, landing `f6bef51` and control-panel
+`b743ab2` rebuilt, backend alias-tagged from `2253` and not recreated. Two
+changes in each of the three Next.js apps:
+- **Health probe fixed** — `HOSTNAME=0.0.0.0` in the runner image. Docker sets
+  `HOSTNAME` to the container's name and Next's standalone server listens on
+  it, so it listened only on the container's network address and the
+  `HEALTHCHECK` on `127.0.0.1` never connected: the three containers always
+  reported unhealthy. Merchant-fe's probe now fetches a static file
+  (`/storebaze-favicon.svg`): its `/` would look the probe's host up as a
+  custom domain through the backend every 30 s. All six containers now report
+  healthy.
+- **Dependency security upgrades**, `npm audit fix` without major versions
+  (in the control panel, the unused `shadcn` CLI moved to dev dependencies).
+  What was found and what remains is recorded in the private docs repository,
+  not here.
+
+All three answered 2 s after the recreate. Checked before the switch, the
+three images with no `HOSTNAME` given: listening on `0.0.0.0`, each image's own
+probe passing and Docker reporting healthy; landing and control-panel pages;
+merchant-fe against the production API as demo-organic — home, `/products`,
+`/about`, `/login`, next-auth's providers and CSRF token, and a sign-in as the
+demo owner (session: owner, token) — 22/22; the orders PDF export, run in
+Node. Checked after: healthy ×6, restarts 0, no log errors,
+no backend request for the probe's host; §11.7 (the hosts, the four demo stores
+with their own titles, the Core hosts); redirects identical to before the
+switch; a sign-in as the demo owner on the deployed storefront; a browser pass
+over 14 pages (the four demo stores, catalogue, a product, blog, cart, sign-in,
+`/admin`, the landing home, sign-up and log-in, the control-panel login) with
+every non-GET API request blocked: no console or page errors, no failed
+requests. `manual-20261203-2253` is the rollback; `1904` removed (§11.8).
+
+Before that, production ran `manual-20261203-2253` (2026-12-03, switched
 22:55 UTC), landing only: `b37cbce` — the site icon is the StoreBaze mark on
 a white rounded tile (`public/storebaze-favicon-tile.svg`, the 32/48/96/192 px
 PNGs and `favicon.ico` rendered from it), because AI apps show storebaze.com's
@@ -1007,8 +1040,8 @@ release, nothing else):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261203-2253`, all four services | the current release | production runs it (landing; backend and `mcp` created under `1904`, control-panel under `1838`, merchant-fe under `0905` — same images) |
-| `…:manual-20261203-1904`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-03 |
+| `…:manual-20261203-2302`, all four services | the current release | production runs it (merchant-fe, landing, control-panel; backend and `mcp` created under `1904` — same image) |
+| `…:manual-20261203-2253`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-03 |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
@@ -1019,7 +1052,7 @@ rollback), the pre-Core compose / Caddyfile / env backups (the releases they
 belonged to are gone; the compose file and Caddyfile are in this repo's
 history), and an orphaned polling loop left by a 2026-10-30 deploy check.
 Images went from 7.4 GB to 2.0 GB. After `1904` was healthy, `0905` was
-removed the same way (§11.8), and `1838` after `2253`.
+removed the same way (§11.8), `1838` after `2253`, and `1904` after `2302`.
 
 ### 11.1 Why this exists
 
@@ -1100,10 +1133,12 @@ Facts about production this procedure depends on (2026-10-09):
   repo's). To update it, `git pull` only when the Caddyfile does not change;
   a Caddyfile change goes through §11.11 (a pull would replace the file and
   leave Caddy reading the old one).
-- `docker compose ps` shows the three Next.js containers as `(unhealthy)` at
-  all times: Next's standalone server listens on the container's network
-  address only, and the image `HEALTHCHECK` probes `127.0.0.1`. They serve
-  traffic normally. Only the backend's health status means anything.
+- `docker compose ps` shows all six containers healthy since
+  `manual-20261203-2302` (Caddy has no healthcheck). Before it, the three
+  Next.js containers always said `(unhealthy)`: Next's standalone server
+  listened on the container's network address only (Docker's `HOSTNAME`) and
+  the image `HEALTHCHECK` probes `127.0.0.1`; the images now set
+  `HOSTNAME=0.0.0.0`. A release older than `2302` shows them unhealthy again.
 
 ### 11.4 Build (laptop — touches nothing in production)
 
@@ -1278,7 +1313,7 @@ Always:
 On the droplet:
 
 ```bash
-docker compose ps        # six containers Up; backend and mcp (healthy); the Next ones say (unhealthy) — see §11.3
+docker compose ps        # six containers Up; backend, mcp and the three Next ones (healthy) — see §11.3
 for c in storebaze-backend storebaze-mcp storebaze-merchant-frontend storebaze-landing storebaze-control-panel; do
   docker inspect --format '{{.Name}} {{.Config.Image}} rev={{index .Config.Labels "org.opencontainers.image.revision"}} restarts={{.RestartCount}}' $c
 done                     # rebuilt services: :$REL, the commit you built, restarts=0
