@@ -4,20 +4,13 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-12-03 — GitHub Actions is unavailable (account billing
-> lock), so CI/CD is temporarily blocked.** Production runs the manual release
-> `manual-20261203-1838` (StoreBaze Core — the `mcp` service and the
-> `auth.` / `mcp.` hosts since `0905`; alert delivery monitoring since `1838`),
-> deployed with the temporary fallback in
-> [§11](#11-temporary-manual-deployment-fallback--github-actions-unavailable).
-> The CI-built `:latest` images of all four services are kept on the droplet
-> on purpose: `:latest` is the tag production returns to. They are **not** a
-> safe rollback for the backend and merchant-fe: they predate the 2026-10-09
-> database reset and every release since (§11.8). The GitHub Actions → GHCR →
-> `:latest` → production deployment described in §5 remains the
-> normal/default method and resumes as soon as Actions works again (§11.9).
-> The droplet keeps the current and the previous manual release (§11.8).
-> Remove this note when CI/CD is back.
+> **Status, 2026-12-03 — production is deployed by hand, as pinned manual
+> releases (§11).** Production runs `manual-20261203-1838`; the droplet keeps
+> that release and the previous one, `manual-20261203-0905`, as the rollback,
+> and nothing else (§11.8). The GitHub Actions image workflows were removed
+> from the four service repos on 2026-12-03 and the CI-built `:latest` images
+> removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
+> retired, kept below as a record. To automate again later, see §11.9.
 
 ---
 
@@ -70,22 +63,27 @@ holding only the database and public URLs.
 
 ## 2. The 4 GitHub repos and the deploy repo
 
-| Repo | Builds image | Workflow location |
+| Repo | Image | Build |
 |---|---|---|
-| [storebaze-merchant-mt-be](https://github.com/JonayedAhmed/storebaze-merchant-mt-be) | `ghcr.io/jonayedahmed/storebaze-merchant-mt-be` | `.github/workflows/build-and-push.yml` |
-| [storebaze-merchant-mt-fe](https://github.com/JonayedAhmed/storebaze-merchant-mt-fe) | `ghcr.io/jonayedahmed/storebaze-merchant-mt-fe` | `.github/workflows/build-and-push.yml` |
-| [storebaze-landing](https://github.com/JonayedAhmed/storebaze-landing) | `ghcr.io/jonayedahmed/storebaze-landing` | `.github/workflows/build-and-push.yml` |
-| [control-panel](https://github.com/JonayedAhmed/control-panel) | `ghcr.io/jonayedahmed/control-panel` | `.github/workflows/build-and-push.yml` |
+| [storebaze-merchant-mt-be](https://github.com/JonayedAhmed/storebaze-merchant-mt-be) | `ghcr.io/jonayedahmed/storebaze-merchant-mt-be` | by hand, §11.4 (workflow removed 2026-12-03) |
+| [storebaze-merchant-mt-fe](https://github.com/JonayedAhmed/storebaze-merchant-mt-fe) | `ghcr.io/jonayedahmed/storebaze-merchant-mt-fe` | by hand, §11.4 (workflow removed 2026-12-03) |
+| [storebaze-landing](https://github.com/JonayedAhmed/storebaze-landing) | `ghcr.io/jonayedahmed/storebaze-landing` | by hand, §11.4 (workflow removed 2026-12-03) |
+| [control-panel](https://github.com/JonayedAhmed/control-panel) | `ghcr.io/jonayedahmed/control-panel` | by hand, §11.4 (workflow removed 2026-12-03) |
 | **storebaze-deploy** (this repo) | — (orchestration only) | n/a |
 
-Each service repo builds independently on push to `main`. The deploy repo
-just pulls the resulting images.
+Release images are built from `origin/main` of each service repo on a laptop
+and loaded onto the droplet (§11); nothing is built on push. The backend image
+also runs the `mcp` service. The deploy repo holds the compose file, the
+Caddyfile and the env templates.
 
 ---
 
 ## 3. One-time setup
 
 ### 3.1 GitHub Actions variables / secrets (per service repo)
+
+> **Not used since 2026-12-03** — the workflows were removed. The build values
+> now come from the droplet's env files (§11.4). Kept as a record.
 
 Open each repo → Settings → Secrets and variables → Actions.
 
@@ -286,8 +284,9 @@ If you see `obtained certificate` in the Caddy logs, you're live. Visit
 
 ## 5. The update flow (the whole point)
 
-> This is the normal/default flow. If GitHub Actions cannot build images, use
-> the temporary fallback in §11 instead of §5.1 — and only until Actions is back.
+> **Retired 2026-12-03** — the workflows that built `:latest` were removed, and
+> `git pull` on the droplet can detach Caddy's bind-mounted Caddyfile (§11.11).
+> Deploy with §11. Kept as a record of the original design.
 
 ### 5.1 Code change to a service
 
@@ -445,10 +444,10 @@ docker image prune -f                  # remove dangling images
 docker system prune -af --volumes      # nuclear — frees most space
 ```
 
-> While the manual fallback is in use (§11), do **not** run the second command
-> or `docker image prune -a`: they delete every image no container is running,
-> which includes the `:latest` images kept as the rollback. Clean up by name
-> instead (§11.8).
+> Do **not** run the second command or `docker image prune -a`: they delete
+> every image no container is running — including the previous release kept
+> as the rollback — and `--volumes` would take Caddy's certificates. Clean up
+> by name instead (§11.8).
 
 ---
 
@@ -544,7 +543,7 @@ that has `read:packages`.
 /root/.env                     # GHCR_OWNER, IMAGE_TAG, CLOUDFLARE_API_TOKEN
 
 # Most common commands
-/root/update.sh                # full deploy refresh
+# deploy: §11 (manual release — build on the laptop, load, switch IMAGE_TAG)
 docker compose ps              # health check
 docker compose logs -f <svc>   # tail logs
 docker compose restart <svc>   # bounce one service
@@ -561,11 +560,11 @@ docker compose restart <svc>   # bounce one service
 
 ---
 
-## 11. Temporary manual deployment fallback — GitHub Actions unavailable
+## 11. Manual deployment — how production is deployed
 
-> **The GitHub Actions → GHCR → production deployment remains the
-> normal/default deployment method. Once GitHub billing is restored, stop
-> using the manual fallback and resume CI/CD** (§11.9).
+> Began 2026-10-09 as a fallback while GitHub Actions was billing-locked; since
+> 2026-12-03 it is **the** deployment method — the workflows were removed and
+> the CI `:latest` images with them (§11.9 for automating again).
 
 **Status.** In use; thirty-one releases so far, all end to end as written here,
 with no rollback.
@@ -966,26 +965,28 @@ configured in production (sign-up offers email only).
 - Known limitation: Stripe runs in test mode; live-mode payment setup is part
   of the launch checklist.
 
-**Two deployment paths, both kept.** CI/CD is blocked, not retired. The droplet
-therefore holds one current manual release and the CI images, and nothing else
-— on 2026-10-21 also the previous release, kept as the rollback (§11.8):
+**What the droplet keeps** (since 2026-12-03 — the current and the previous
+release, nothing else):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261203-1838`, all four services | the current manual release | production runs it (backend and `mcp` from the backend image; merchant-fe and landing created under `0905` — same images) |
-| `…:manual-20261203-0905`, all four services | the previous manual release | the rollback |
-| `…:manual-20261127-2030`, `…-0225`, `…-1817`, `…-1810`, `…-1732`, `…-1617`, `…-1608`, all four services | older releases | not removed yet (§11.8) — waiting for the owner |
-| `…:latest`, all four services | the last images GitHub Actions built (§11.1) | kept on purpose — the tag production returns to (§11.9), and a last resort only: not a compatible rollback for backend + merchant-fe (§11.8). They are not leftovers: never remove them while the fallback is in use |
+| `…:manual-20261203-1838`, all four services | the current release | production runs it (backend and `mcp` from the backend image; merchant-fe and landing created under `0905` — same images) |
+| `…:manual-20261203-0905`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-03 |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
+| Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
+| `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
 
-What does not stay: an older manual release, once its replacement is confirmed
-healthy; any untagged image; any stopped container (§11.8).
-
-When GitHub Actions works again, deployment returns to
-**GitHub Actions → GHCR → `:latest` → production** (§5) by the steps in §11.9,
-and the manual release is removed last.
+Removed on 2026-12-03: the releases `2030` … `1608` and the CI-built `:latest`
+images (Oct 1 — older than the 2026-10-09 database reset, never a safe
+rollback), the pre-Core compose / Caddyfile / env backups (the releases they
+belonged to are gone; the compose file and Caddyfile are in this repo's
+history), and an orphaned polling loop left by a 2026-10-30 deploy check.
+Images went from 7.4 GB to 2.0 GB.
 
 ### 11.1 Why this exists
+
+> Historical (2026-10-09): why the manual path began. The workflows it
+> describes were removed on 2026-12-03.
 
 The GitHub account is billing-locked, so the `build-and-push.yml` workflows do
 not run. `git push` still works, but no image is built, so GHCR's `:latest`
@@ -1056,10 +1057,11 @@ Facts about production this procedure depends on (2026-10-09):
 
 - There is no `/root/update.sh` on the droplet (§3.9 was never done). Deploys
   are run by hand from `/root/storebaze-deploy`.
-- `/root/storebaze-deploy` is three commits behind `origin/main` and has a
-  hand-edited `Caddyfile` whose directives equal the current repo version.
-  `docker-compose.yml` is byte-identical to the repo's. **Do not `git pull`
-  there during the fallback.**
+- `/root/storebaze-deploy` is a checkout of this repo, brought level with
+  `origin/main` on 2026-12-03 (`docker-compose.yml` and `Caddyfile` equal the
+  repo's). To update it, `git pull` only when the Caddyfile does not change;
+  a Caddyfile change goes through §11.11 (a pull would replace the file and
+  leave Caddy reading the old one).
 - `docker compose ps` shows the three Next.js containers as `(unhealthy)` at
   all times: Next's standalone server listens on the container's network
   address only, and the image `HEALTHCHECK` probes `127.0.0.1`. They serve
@@ -1223,15 +1225,15 @@ Each recreated container is unavailable for a few seconds and Caddy answers
 explicit service names keep Caddy and the unchanged services untouched;
 `--pull never` keeps the registry out of it.
 
-While the fallback is active:
+Always:
 
 - `docker compose pull` fails with "not found" for the `manual-…` tag. That is
   the guard working, not a fault. Nothing changes.
 - A plain `docker compose up -d` is safe, but restarts the unchanged app
   containers once (their image name changed, not their image).
 - Never `docker compose down`, never `--build`, never name `caddy`, never
-  `docker image prune -a` / `docker system prune` — they delete the `:latest`
-  images, which are the rollback and the way back to CI/CD.
+  `docker image prune -a` / `docker system prune` — they delete the previous
+  release (the rollback) and can take Caddy's volumes.
 
 ### 11.7 Verify
 
@@ -1295,50 +1297,23 @@ switch in reverse and takes seconds:
 
 ```bash
 cd /root/storebaze-deploy
-sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<PREV>/' /root/.env    # a release still on the droplet: `latest`, or a kept manual one
+sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<PREV>/' /root/.env    # the previous release, kept on the droplet
 docker compose up -d --no-deps --pull never backend mcp merchant-fe landing
 ```
 
-**Rolling back to a release older than `manual-20261203-0905`** (before
-StoreBaze Core): those backend images have no `mcp-server.js`, so the `mcp`
-service must go, and the `auth.` / `mcp.` hosts with it:
+Then repeat §11.7.
 
-```bash
-cd /root/storebaze-deploy
-docker compose stop mcp && docker compose rm -f mcp
-cp docker-compose.yml.bak-20261203 docker-compose.yml         # the compose file without mcp
-sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=manual-20261127-2030/' /root/.env
-docker compose up -d --no-deps --pull never backend merchant-fe landing control-panel
-docker cp Caddyfile.bak-20261203 storebaze-caddy:/tmp/Caddyfile.rollback   # §11.11
-docker exec storebaze-caddy caddy reload --config /tmp/Caddyfile.rollback --adapter caddyfile
-cat Caddyfile.bak-20261203 > Caddyfile                        # in place: keep the file's inode
-```
-
-The two `CORE_*` keys in the backend env file are ignored by older backends;
-the `core*` collections in the database stay and are unused. AI apps then
-get a 404 or the storefront at those hosts; nothing else changes.
-
-Then repeat §11.7. `:latest` is also still on GHCR, so
-`docker compose pull` (with `IMAGE_TAG=latest`) restores it if the local copy
-was ever removed.
-
-> **`:latest` is not a safe rollback for the backend and merchant-fe**
-> (checked 2026-10-21). They are CI's builds of backend `23993d2` and
-> merchant-fe `91554eb` from 2026-10-01: 72 and 65 commits behind the
-> 2026-10-21 release, older than the 2026-10-09 database reset, and without
-> the pre-launch fixes; a backend that old also re-provisions the demo stores
-> to its own definition at boot. Roll back to the previous manual release. If
-> it has already been removed from the droplet, send it again from the machine
-> that built it (§11.5, about 20 s per image, no rebuild) and switch to its
-> tag; use `:latest` only as a last resort.
+Releases older than the previous one are no longer on the droplet. To go
+further back, rebuild that commit (§11.4–§11.5). A release before
+`manual-20261203-0905` (before StoreBaze Core) also needs the `mcp` service
+stopped and removed, the compose file and Caddyfile of that time (this repo's
+history), and Caddy reloaded (§11.11) — plan it rather than improvise it.
 
 **Older manual releases.** The droplet keeps **the current and the previous
-manual release**, plus the CI-built `:latest` (owner's decision, 2026-11-22):
-the previous release is the rollback. Once a newer release is confirmed
-healthy, remove the release before the previous one. On 2026-11-27 the
-releases `1608` … `1817` are still on the droplet, awaiting that removal.
-Remove a release's four tags by name — never with a prune — and keep `:latest`,
-which is the CI build, not a manual release:
+release** and nothing else (owner, 2026-11-22; the CI `:latest` images were
+removed on 2026-12-03): the previous release is the rollback. Once a newer
+release is confirmed healthy, remove the release before the previous one, its
+four tags by name — never with a prune:
 
 ```bash
 OLD=manual-YYYYMMDD-HHMM                    # older than the previous release
@@ -1359,7 +1334,7 @@ current release.
 Then check that nothing stale is left:
 
 ```bash
-docker images --format '{{.Repository}}:{{.Tag}}' | sort   # the current release ×4, :latest ×4, storebaze-caddy:local
+docker images --format '{{.Repository}}:{{.Tag}}' | sort   # the current and previous release ×4 each, storebaze-caddy:local
 docker images -f dangling=true                             # no rows
 docker ps -a --filter status=exited --filter status=created --format '{{.Names}}'   # no rows
 ```
@@ -1379,32 +1354,15 @@ touched at boot. Its scheduled jobs (reconciliation every 15 min,
 abandoned-cart reminders every 30 min, the account purge at 02:00 UTC) run on
 their schedule, not at boot.
 
-### 11.9 Returning to the normal automated deployment
+### 11.9 Automating again (later)
 
-The normal flow is **GitHub Actions → GHCR → `:latest` → production** (§5).
-Everything it needs is still in place: the workflows, the droplet's GHCR login,
-the compose file's `${IMAGE_TAG:-latest}`, and the `:latest` images.
-
-1. Billing restored → in each service repo whose `main` is ahead of §11.1, run
-   **Actions → Build and push … image → Run workflow** on `main` (or push a
-   commit) and wait for it to pass. Nothing in the service repos or their
-   workflows was changed for the fallback, and nothing was pushed to GHCR, so
-   CI picks up exactly where it stopped.
-2. Confirm CI built at least the commit production runs (droplet):
-   `docker buildx imagetools inspect ghcr.io/jonayedahmed/<repo>:<full sha of origin/main>`
-   must find the image.
-3. Go back to `:latest` and the normal flow:
-
-   ```bash
-   cd /root/storebaze-deploy
-   sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=latest/' /root/.env
-   docker compose pull && docker compose up -d
-   ```
-
-4. Repeat §11.7, then remove the manual images:
-   `docker images --format '{{.Repository}}:{{.Tag}}' | grep ':manual-' | xargs -r docker rmi`
-5. Remove the status note at the top of this file and mark §11's status as no
-   longer in use. From here on, deploy with §5 only.
+The GitHub Actions workflows were removed on 2026-12-03 (each service repo's
+commit "Remove the GitHub Actions image workflow" says how to restore the
+file). They only built and pushed `:latest` for the retired flow of §5. A
+future pipeline should build what §11.4 builds — `origin/main`, the build
+values from the droplet's env files, the revision label — tag each build with
+a release tag rather than `:latest`, and keep the switch (§11.6), the checks
+(§11.7) and the backend + merchant-fe pairing. Until then, §11 is the method.
 
 ### 11.10 What must never be touched
 

@@ -24,24 +24,17 @@ built from their own repos:
 
 ## Quick start
 
-See [DEPLOYMENT.md](DEPLOYMENT.md). The TL;DR is:
-
-```bash
-# On the server, once:
-git clone https://github.com/JonayedAhmed/storebaze-deploy.git /root/storebaze-deploy
-cd /root/storebaze-deploy
-docker compose build caddy
-docker compose up -d
-
-# To deploy code changes later:
-ssh server "cd /root/storebaze-deploy && git pull && docker compose pull && docker compose up -d"
-```
-
-> GitHub Actions unavailable? Do **not** use the command above — see
-> [DEPLOYMENT.md §11](DEPLOYMENT.md#11-temporary-manual-deployment-fallback--github-actions-unavailable)
-> (temporary manual fallback). CI/CD stays the default once it is back.
+See [DEPLOYMENT.md](DEPLOYMENT.md). Production is deployed **by hand, as
+pinned release tags** ([§11](DEPLOYMENT.md#11-manual-deployment--how-production-is-deployed)):
+build each changed service from `origin/main` on a laptop (`linux/amd64`), load
+the image onto the droplet (`docker save | ssh | docker load`), switch
+`IMAGE_TAG` in `/root/.env`, recreate only the changed services (backend before
+the frontends; the backend image also runs `mcp`), verify, and keep the previous
+release as the rollback. There is no CI pipeline (removed 2026-12-03) and no
+`docker compose pull` deploy.
 
 ## Branching
 
 - `main` → production
-- Changes to compose/Caddy/env templates → PR → review → merge → SSH + `git pull`
+- Changes to compose/env templates → PR → review → merge → SSH + `git pull`
+- Caddyfile changes: validate and reload as in [DEPLOYMENT.md §11.11](DEPLOYMENT.md#1111-changing-the-caddyfile-reload-never-restart)

@@ -16,12 +16,11 @@
 #                                                      (same image, `node mcp-server.js`)
 #   caddy            storebaze-caddy                   (built locally — has DNS plugin)
 #
-# Daily commands
-#   docker compose pull && docker compose up -d        # full deploy
+# Daily commands (deploys: DEPLOYMENT.md §11 — pinned manual releases)
+#   docker compose up -d --no-deps --pull never <svc>  # recreate one on the current IMAGE_TAG
 #   docker compose logs -f backend                     # tail one service
 #   docker compose ps                                  # status
-#   docker compose up -d backend                       # restart one
-#   docker compose down                                # stop everything
+#   never: docker compose down / pull / --build, or name caddy (§11.6, §11.11)
 #
 # Required server-side (NOT in git):
 #   /root/.env                                              (compose vars below)
@@ -34,7 +33,7 @@
 #
 # /root/.env must contain:
 #   GHCR_OWNER=jonayedahmed         # lowercase
-#   IMAGE_TAG=latest                # or a specific git sha for pinning
+#   IMAGE_TAG=manual-YYYYMMDD-HHMM  # the release production runs (§11)
 #   CLOUDFLARE_API_TOKEN=cf_xxx     # for the *.storebaze.com wildcard cert
 # ============================================================================
 
