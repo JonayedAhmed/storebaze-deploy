@@ -608,8 +608,30 @@ with no rollback.
 | `manual-20261204-0019` | 2026-12-04 | `87da2db` (not rebuilt) | `fb10136` | `f6bef51` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261204-0104` | 2026-12-04 | `80f8a31` (also runs `mcp`) | `fb10136` (not rebuilt) | `3c0f20a` | `b743ab2` (not rebuilt) |
 | `manual-20261204-0623` | 2026-12-04 | `e3c7bfe` (also runs `mcp`) | `fb10136` (not rebuilt) | `a9625da` | `b743ab2` (not rebuilt) |
+| `manual-20261204-1606` | 2026-12-04 | `e3c7bfe` (not rebuilt; recreated for its env) | `fb10136` (rebuilt: build value changed) | `a9625da` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261204-0623`** (2026-12-04, switched
+**Production runs `IMAGE_TAG=manual-20261204-1606`** (2026-12-04, switched
+16:07 UTC): **Stripe live mode**, no code change. merchant-fe rebuilt from the
+commit it already ran (`fb10136`), because the Stripe publishable key is one of
+its build values (§11.4). The bundle check found the live key and no test key.
+The backend was recreated on the same image (`e3c7bfe`, alias-tagged) to load
+its new env file, and `scripts/syncPlansToStripe.js` was run in it, twice: the
+first run created the paid plan and the add-on in Stripe, and the second created
+nothing. `mcp`, landing, control-panel and Caddy were alias-tagged and not
+recreated. Before the switch, the backend and merchant-fe env files were backed
+up (`.env.production.bak-20261204-stripe-test`) and their new values checked by
+name, prefix and length only. Checked after the switch:
+- no test key in any env file, running container or the served bundle;
+- the webhook routes refuse events signed with the previous secrets;
+- API healthy in 3 s, merchant-fe healthy in 7 s;
+- §11.7 hosts (`www` redirects to the apex at Cloudflare), the four demo stores and
+  the Core endpoints as expected; restarts 0; no log errors.
+
+`manual-20261204-0623` is the rollback; rolling back also needs the two
+env-file backups restored. Live objects created meanwhile stay in Stripe.
+`0104` removed (§11.8).
+
+Before that, production ran `manual-20261204-0623` (2026-12-04, switched
 06:25 UTC), backend (and `mcp`), landing and Caddy: landing `a9625da` — the
 Terms and Privacy Policy dated December 4, 2026 with STOREBAZE INC.'s
 corporation number and registered office; backend `e3c7bfe` — legal versions
@@ -629,7 +651,7 @@ the `2026-12-04` legal versions, the new pages served (Cloudflare does not
 cache them), §11.7 hosts, the four demo stores and the Core endpoints as
 expected, restarts 0, no log errors. The backend env file also changed that
 day (06:18 UTC, applied by recreating the backend on `0104`).
-`manual-20261204-0104` is the rollback; `0019` removed (§11.8).
+`manual-20261204-0104` was the rollback; `0019` removed (§11.8).
 
 Before that, production ran `manual-20261204-0104` (2026-12-04, switched
 01:06 UTC), backend (and `mcp`) and landing, for the official launch:
@@ -1098,8 +1120,8 @@ release, nothing else):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261204-0623`, all four services | the current release | production runs it (backend, `mcp`, landing; merchant-fe created under `0019`, control-panel under `2302` — same images) |
-| `…:manual-20261204-0104`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-04 |
+| `…:manual-20261204-1606`, all four services | the current release | production runs it (backend, merchant-fe; `mcp` and landing created under `0623`, control-panel under `2302` — same images) |
+| `…:manual-20261204-0623`, all four services | the previous release | the rollback (with the env-file backups of 2026-12-04, Stripe test mode) — ran in production and was verified on 2026-12-04 |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
