@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; thirty-four releases so far, all end to end as written here,
+**Status.** In use; thirty-five releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -605,8 +605,24 @@ with no rollback.
 | `manual-20261203-1904` | 2026-12-03 | `87da2db` (also runs `mcp`) | `4d1172c` (not rebuilt) | `35a29ab` (not rebuilt) | `181cf5a` (not rebuilt) |
 | `manual-20261203-2253` | 2026-12-03 | `87da2db` (not rebuilt) | `4d1172c` (not rebuilt) | `b37cbce` | `181cf5a` (not rebuilt) |
 | `manual-20261203-2302` | 2026-12-03 | `87da2db` (not rebuilt) | `2a60da9` | `f6bef51` | `b743ab2` |
+| `manual-20261204-0019` | 2026-12-04 | `87da2db` (not rebuilt) | `fb10136` | `f6bef51` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261203-2302`** (2026-12-03, switched
+**Production runs `IMAGE_TAG=manual-20261204-0019`** (2026-12-04, switched
+00:21 UTC), merchant-fe only: `fb10136` — the libraries behind the
+`/admin/sales` orders exports updated for security (the PDF library to its
+next major; the spreadsheet library from its publisher's own distribution —
+details in the private docs repository). Backend, landing and control-panel
+alias-tagged from `2302` and not recreated; the storefront answered 2 s after
+the recreate, healthy. Checked before the switch: both exports in a browser,
+signed in as demo-organic's owner against the production API, with the
+production image and the new one side by side — the same 2-page PDF (identical
+apart from the producer, dates and document id) and the same spreadsheet (both
+sheets, 31 orders, every part identical). Checked after: both exports on the
+deployed admin, giving the same files; §11.7 (the hosts, the four demo stores
+with their own titles, the Core hosts), healthy ×6, restarts 0, no log errors.
+`manual-20261203-2302` is the rollback; `2253` removed (§11.8).
+
+Before that, production ran `manual-20261203-2302` (2026-12-03, switched
 23:07 UTC): merchant-fe `2a60da9`, landing `f6bef51` and control-panel
 `b743ab2` rebuilt, backend alias-tagged from `2253` and not recreated. Two
 changes in each of the three Next.js apps:
@@ -1040,8 +1056,8 @@ release, nothing else):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261203-2302`, all four services | the current release | production runs it (merchant-fe, landing, control-panel; backend and `mcp` created under `1904` — same image) |
-| `…:manual-20261203-2253`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-03 |
+| `…:manual-20261204-0019`, all four services | the current release | production runs it (merchant-fe; landing and control-panel created under `2302`, backend and `mcp` under `1904` — same images) |
+| `…:manual-20261203-2302`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-03 |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
@@ -1052,7 +1068,7 @@ rollback), the pre-Core compose / Caddyfile / env backups (the releases they
 belonged to are gone; the compose file and Caddyfile are in this repo's
 history), and an orphaned polling loop left by a 2026-10-30 deploy check.
 Images went from 7.4 GB to 2.0 GB. After `1904` was healthy, `0905` was
-removed the same way (§11.8), `1838` after `2253`, and `1904` after `2302`.
+removed the same way (§11.8), `1838` after `2253`, `1904` after `2302`, and `2253` after `0019`.
 
 ### 11.1 Why this exists
 
