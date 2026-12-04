@@ -607,8 +607,31 @@ with no rollback.
 | `manual-20261203-2302` | 2026-12-03 | `87da2db` (not rebuilt) | `2a60da9` | `f6bef51` | `b743ab2` |
 | `manual-20261204-0019` | 2026-12-04 | `87da2db` (not rebuilt) | `fb10136` | `f6bef51` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261204-0104` | 2026-12-04 | `80f8a31` (also runs `mcp`) | `fb10136` (not rebuilt) | `3c0f20a` | `b743ab2` (not rebuilt) |
+| `manual-20261204-0623` | 2026-12-04 | `e3c7bfe` (also runs `mcp`) | `fb10136` (not rebuilt) | `a9625da` | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261204-0104`** (2026-12-04, switched
+**Production runs `IMAGE_TAG=manual-20261204-0623`** (2026-12-04, switched
+06:25 UTC), backend (and `mcp`), landing and Caddy: landing `a9625da` — the
+Terms and Privacy Policy dated December 4, 2026 with STOREBAZE INC.'s
+corporation number and registered office; backend `e3c7bfe` — legal versions
+`2026-12-04`, a purged account's email log now expires 90 days after sending
+(a new TTL index on `emaillogs`, built at startup), and the Billing plan-change
+preview moved to Stripe's current invoice-preview call; Caddy recreated once
+for log rotation (`docker-compose.yml` `11c1417`: json-file 10 MB × 5, like the
+app services). merchant-fe and control-panel alias-tagged from `0104` after
+checking each running container uses that image, and not recreated. Caddy:
+before the recreate, the Caddyfile on disk was validated in a throwaway
+container and its adapted config compared with the running one (equal after
+normalising the JSON); after it, the running config is the same, the
+certificates came from the `caddy_data` volume (no new ACME order), and every
+host answered within a second. Checked after the switch: API healthy in 4 s,
+`mcp` healthy (17 tools), the TTL index present, the running backend reports
+the `2026-12-04` legal versions, the new pages served (Cloudflare does not
+cache them), §11.7 hosts, the four demo stores and the Core endpoints as
+expected, restarts 0, no log errors. The backend env file also changed that
+day (06:18 UTC, applied by recreating the backend on `0104`).
+`manual-20261204-0104` is the rollback; `0019` removed (§11.8).
+
+Before that, production ran `manual-20261204-0104` (2026-12-04, switched
 01:06 UTC), backend (and `mcp`) and landing, for the official launch:
 landing `3c0f20a` — StoreBaze Inc. in the footer, the Terms and Privacy Policy
 revised for StoreBaze Inc. and StoreBaze Core (version `2026-12-03`, still
@@ -1075,8 +1098,8 @@ release, nothing else):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261204-0104`, all four services | the current release | production runs it (backend, `mcp`, landing; merchant-fe created under `0019`, control-panel under `2302` — same images) |
-| `…:manual-20261204-0019`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-04 |
+| `…:manual-20261204-0623`, all four services | the current release | production runs it (backend, `mcp`, landing; merchant-fe created under `0019`, control-panel under `2302` — same images) |
+| `…:manual-20261204-0104`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-04 |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
