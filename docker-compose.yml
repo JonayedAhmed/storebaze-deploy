@@ -39,8 +39,9 @@
 
 name: storebaze
 
-# Log rotation for the app services (CORE-004). Caddy keeps the daemon default:
-# changing its definition would make compose recreate it.
+# Log rotation for every service (CORE-004; Caddy since 2026-12-04, for the
+# Privacy Policy's server-log retention). Changing a service's definition makes
+# compose recreate it.
 x-app-logging: &app-logging
   driver: json-file
   options:
@@ -73,6 +74,10 @@ services:
       - control-panel
     networks:
       - storebaze_net
+    # Caddy's log holds visitors' IP addresses and requested URLs: kept in
+    # size-limited files like every other service (Privacy Policy §6, "Server
+    # logs"). Added 2026-12-04; applying it recreates Caddy (DEPLOYMENT.md §11.11).
+    logging: *app-logging
 
   # ============================================================ BACKEND =====
   backend:
