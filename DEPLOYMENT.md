@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; thirty-five releases so far, all end to end as written here,
+**Status.** In use; thirty-six releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -606,8 +606,27 @@ with no rollback.
 | `manual-20261203-2253` | 2026-12-03 | `87da2db` (not rebuilt) | `4d1172c` (not rebuilt) | `b37cbce` | `181cf5a` (not rebuilt) |
 | `manual-20261203-2302` | 2026-12-03 | `87da2db` (not rebuilt) | `2a60da9` | `f6bef51` | `b743ab2` |
 | `manual-20261204-0019` | 2026-12-04 | `87da2db` (not rebuilt) | `fb10136` | `f6bef51` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261204-0104` | 2026-12-04 | `80f8a31` (also runs `mcp`) | `fb10136` (not rebuilt) | `3c0f20a` | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261204-0019`** (2026-12-04, switched
+**Production runs `IMAGE_TAG=manual-20261204-0104`** (2026-12-04, switched
+01:06 UTC), backend (and `mcp`) and landing, for the official launch:
+landing `3c0f20a` — StoreBaze Inc. in the footer, the Terms and Privacy Policy
+revised for StoreBaze Inc. and StoreBaze Core (version `2026-12-03`, still
+pending counsel review), and StoreBaze Core presented on the home page,
+/features and the FAQ; backend `80f8a31` — the legal versions bumped with
+them, platform emails signed "StoreBaze Inc.", and
+`scripts/createFirstSuperAdmin.js`, which creates the platform's first
+control-panel operator on a new or reset database and emails its temporary
+password to the operator (run once after this release; delivered). merchant-fe
+and control-panel alias-tagged from `0019` after checking each running
+container uses that image, and not recreated. Checked before the switch: the
+backend image holds the script and the new versions; the landing image served
+the new pages locally. After: API healthy after one 502, `mcp` healthy (17
+tools), demo stores up to date (4), the new pages live with no horizontal
+overflow at 390/1024/1440 px, §11.7 restarts 0, no log errors, Caddy
+untouched. `manual-20261204-0019` is the rollback; `2302` removed (§11.8).
+
+Before that, production ran `manual-20261204-0019` (2026-12-04, switched
 00:21 UTC), merchant-fe only: `fb10136` — the libraries behind the
 `/admin/sales` orders exports updated for security (the PDF library to its
 next major; the spreadsheet library from its publisher's own distribution —
@@ -1056,8 +1075,8 @@ release, nothing else):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261204-0019`, all four services | the current release | production runs it (merchant-fe; landing and control-panel created under `2302`, backend and `mcp` under `1904` — same images) |
-| `…:manual-20261203-2302`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-03 |
+| `…:manual-20261204-0104`, all four services | the current release | production runs it (backend, `mcp`, landing; merchant-fe created under `0019`, control-panel under `2302` — same images) |
+| `…:manual-20261204-0019`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-04 |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
@@ -1068,7 +1087,7 @@ rollback), the pre-Core compose / Caddyfile / env backups (the releases they
 belonged to are gone; the compose file and Caddyfile are in this repo's
 history), and an orphaned polling loop left by a 2026-10-30 deploy check.
 Images went from 7.4 GB to 2.0 GB. After `1904` was healthy, `0905` was
-removed the same way (§11.8), `1838` after `2253`, `1904` after `2302`, and `2253` after `0019`.
+removed the same way (§11.8), `1838` after `2253`, `1904` after `2302`, `2253` after `0019`, and `2302` after `0104`.
 
 ### 11.1 Why this exists
 
