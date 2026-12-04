@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; thirty-six releases so far, all end to end as written here,
+**Status.** In use; thirty-nine releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -609,8 +609,33 @@ with no rollback.
 | `manual-20261204-0104` | 2026-12-04 | `80f8a31` (also runs `mcp`) | `fb10136` (not rebuilt) | `3c0f20a` | `b743ab2` (not rebuilt) |
 | `manual-20261204-0623` | 2026-12-04 | `e3c7bfe` (also runs `mcp`) | `fb10136` (not rebuilt) | `a9625da` | `b743ab2` (not rebuilt) |
 | `manual-20261204-1606` | 2026-12-04 | `e3c7bfe` (not rebuilt; recreated for its env) | `fb10136` (rebuilt: build value changed) | `a9625da` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261204-1621` | 2026-12-04 | `e3c7bfe` (not rebuilt) | `fb10136` (not rebuilt) | `2312069` | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261204-1606`** (2026-12-04, switched
+**Production runs `IMAGE_TAG=manual-20261204-1621`** (2026-12-04, switched
+16:22 UTC), landing only: `2312069` — the sign-up buttons hidden since
+2026-11-05 shown again in the header (desktop and phone) and on both pricing
+cards (Launch and Scale, `/signup?plan=…&country=CA|US`); the closing call to
+action's and the hero's stay hidden. Backend (and `mcp`), merchant-fe and
+control-panel alias-tagged from `1606` after checking each running container
+uses that image, and not recreated; Caddy untouched. Checked before the
+switch: the release image on the laptop — the header button at 320–1440 px on
+the home page, /features and /compare, the four pricing links, and each link
+clicked through to the sign-up page with the right plan's steps (no form
+submitted, every non-GET request blocked). After: storebaze.com answered on
+the second try, landing healthy, restarts 0, no log errors; the same checks on
+the live site passed; the other containers' start times unchanged.
+
+`manual-20261204-1606` is the rollback. **`manual-20261204-0623` is kept as
+well, on the owner's instruction, until the live Stripe test passes**: it is
+the way back to Stripe test mode (its merchant-fe image is the one built with
+the test publishable key; with the env-file backups, STRIPE-LIVE-MIGRATION §12
+in the docs repository). Its other three tags point at images `1606` also
+uses. Rolling back to it by switching `IMAGE_TAG` and recreating the backend
+and merchant-fe leaves landing on `2312069`; a later `docker compose up -d`
+would also put landing back to `a9625da` (sign-up buttons hidden) — tag
+landing `2312069` as `0623` first if that matters. No release removed.
+
+Before that, production ran `manual-20261204-1606` (2026-12-04, switched
 16:07 UTC): **Stripe live mode**, no code change. merchant-fe rebuilt from the
 commit it already ran (`fb10136`), because the Stripe publishable key is one of
 its build values (§11.4). The bundle check found the live key and no test key.
@@ -627,7 +652,7 @@ name, prefix and length only. Checked after the switch:
 - §11.7 hosts (`www` redirects to the apex at Cloudflare), the four demo stores and
   the Core endpoints as expected; restarts 0; no log errors.
 
-`manual-20261204-0623` is the rollback; rolling back also needs the two
+`manual-20261204-0623` was the rollback; rolling back also needs the two
 env-file backups restored. Live objects created meanwhile stay in Stripe.
 `0104` removed (§11.8).
 
@@ -1116,12 +1141,13 @@ configured in production (sign-up offers email only).
   of the launch checklist.
 
 **What the droplet keeps** (since 2026-12-03 — the current and the previous
-release, nothing else):
+release, nothing else; one exception until the live Stripe test passes):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261204-1606`, all four services | the current release | production runs it (backend, merchant-fe; `mcp` and landing created under `0623`, control-panel under `2302` — same images) |
-| `…:manual-20261204-0623`, all four services | the previous release | the rollback (with the env-file backups of 2026-12-04, Stripe test mode) — ran in production and was verified on 2026-12-04 |
+| `…:manual-20261204-1621`, all four services | the current release | production runs it (landing; backend and merchant-fe created under `1606`, `mcp` under `0623`, control-panel under `2302` — same images) |
+| `…:manual-20261204-1606`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-04 (Stripe live mode) |
+| `…:manual-20261204-0623`, all four services | the release before | kept on the owner's instruction until the live Stripe test passes: the way back to Stripe test mode (with the env-file backups of 2026-12-04). Only its merchant-fe image is its own |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
