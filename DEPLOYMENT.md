@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; forty-two releases so far, all end to end as written here,
+**Status.** In use; forty-three releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -613,8 +613,28 @@ with no rollback.
 | `manual-20261204-1846` | 2026-12-04 | `e3c7bfe` (not rebuilt) | `fb10136` (not rebuilt) | `bb154c1` | `b743ab2` (not rebuilt) |
 | `manual-20261204-1855` | 2026-12-04 | `e3c7bfe` (not rebuilt) | `fb10136` (not rebuilt) | `0e5cf04` | `b743ab2` (not rebuilt) |
 | `manual-20261204-1900` | 2026-12-04 | `e3c7bfe` (not rebuilt) | `fb10136` (not rebuilt) | `049bd2b` | `b743ab2` (not rebuilt) |
+| `manual-20261205-0554` | 2026-12-05 | `e3c7bfe` (not rebuilt) | `fb10136` (not rebuilt) | `b7936f0` | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261204-1900`** (2026-12-04, switched
+**Production runs `IMAGE_TAG=manual-20261205-0554`** (2026-12-05, switched
+05:56 UTC), landing only: `b7936f0` — Gemini removed from "Connect your AI
+app." (it does not connect to production yet): only the ChatGPT and Claude
+marks remain above the heading, and the "ChatGPT and Claude" label beside them
+is removed; steps, the connector address and its copy button unchanged.
+Backend (and `mcp`), merchant-fe and control-panel alias-tagged from `1900`
+after checking each running container uses that image, and not recreated;
+Caddy untouched. Checked before the switch: the release image on the laptop at
+1440/1280/1024/768/390/360/320 px (no Gemini, no label, no horizontal overflow,
+no page errors, the copy button at each); the loaded image's id on the droplet
+equals the laptop's. After: landing healthy in 7 s, restarts 0, no log errors;
+storebaze.com 200, www 301, the API health 200, control 307; the same checks on
+the live site; the other containers' start times unchanged.
+
+`manual-20261204-1900` is the rollback. `1855`, `1846`, `1621`, `1606` and
+`0623` are still on the droplet (0623 on the owner's instruction until the live
+Stripe test passes; a rollback to it leaves landing on `b7936f0`, as described
+below). No release removed.
+
+Before that, production ran `manual-20261204-1900` (2026-12-04, switched
 19:01 UTC), landing only: `049bd2b` — the three AI app marks above "Connect
 your AI app." on the same white tile (Gemini no longer faded or dashed) and the
 "Gemini coming soon" line removed; the "ChatGPT and Claude" label and the
@@ -628,7 +648,7 @@ restarts 0, no log errors; storebaze.com 200, www 301, the API health 200,
 control 307; the same seven widths and copy button on the live site; the other
 containers' start times unchanged.
 
-`manual-20261204-1855` is the rollback. `1846`, `1621`, `1606` and `0623` are
+`manual-20261204-1855` was the rollback. `1846`, `1621`, `1606` and `0623` were
 still on the droplet (0623 on the owner's instruction until the live Stripe
 test passes; a rollback to it leaves landing on `049bd2b`, as described
 below). No release removed.
@@ -1206,13 +1226,14 @@ configured in production (sign-up offers email only).
   of the launch checklist.
 
 **What the droplet keeps** (since 2026-12-03 — the current and the previous
-release, nothing else; for now also `1846`, `1621` and `1606` and, until the
-live Stripe test passes, `0623`):
+release, nothing else; for now also `1855`, `1846`, `1621` and `1606` and,
+until the live Stripe test passes, `0623`):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261204-1900`, all four services | the current release | production runs it (landing; backend and merchant-fe created under `1606`, `mcp` under `0623`, control-panel under `2302` — same images) |
-| `…:manual-20261204-1855`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-04 (the AI app marks, Gemini as coming soon) |
+| `…:manual-20261205-0554`, all four services | the current release | production runs it (landing; backend and merchant-fe created under `1606`, `mcp` under `0623`, control-panel under `2302` — same images) |
+| `…:manual-20261204-1900`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-04 (three AI app marks alike) |
+| `…:manual-20261204-1855`, all four services | an earlier release | not removed yet; only its landing image (`0e5cf04`) is its own |
 | `…:manual-20261204-1846`, all four services | an earlier release | not removed yet; only its landing image (`bb154c1`) is its own |
 | `…:manual-20261204-1621`, all four services | an earlier release | not removed yet; only its landing image (`2312069`) is its own |
 | `…:manual-20261204-1606`, all four services | an earlier release | not removed yet; removing it frees nothing (each image is also tagged `1621` or `0623`) |
