@@ -65,7 +65,7 @@ storebaze.com, www.storebaze.com {
 api.storebaze.com {
     encode zstd gzip
 
-    # Stripe / DoorDash / Resend webhooks need the *raw* body. Caddy proxies
+    # Stripe / Resend webhooks need the *raw* body. Caddy proxies
     # streams unbuffered by default — no changes required.
 
     reverse_proxy backend:5000
