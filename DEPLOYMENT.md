@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; forty-four releases so far, all end to end as written here,
+**Status.** In use; forty-five releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -615,8 +615,49 @@ with no rollback.
 | `manual-20261204-1900` | 2026-12-04 | `e3c7bfe` (not rebuilt) | `fb10136` (not rebuilt) | `049bd2b` | `b743ab2` (not rebuilt) |
 | `manual-20261205-0554` | 2026-12-05 | `e3c7bfe` (not rebuilt) | `fb10136` (not rebuilt) | `b7936f0` | `b743ab2` (not rebuilt) |
 | `manual-20261212-0550` | 2026-12-12 | `6519192` (also runs `mcp`) | `2f3f4c4` | `b7936f0` (not rebuilt; `e09130e` changes a comment only) | `b743ab2` (not rebuilt) |
+| `manual-20261213-0517` | 2026-12-13 | `af39460` (also runs `mcp`) | `2d96d4e` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261212-0550`** (2026-12-12, switched
+**Production runs `IMAGE_TAG=manual-20261213-0517`** (2026-12-13, switched
+05:29 UTC), backend (and `mcp`) `af39460` and merchant-fe `2d96d4e` —
+StoreBaze Shipping Phases L1 and L2: local delivery priced by distance tiers
+per hub, and StoreBaze's own printable fulfilment labels (pickup and local
+delivery; 4 × 6, Letter, A4), names and addresses in any script. Landing and
+control-panel alias-tagged from `0550` after checking each running container
+uses that image, and not recreated; Caddy untouched; no env file changed.
+Before the switch: 22 backend suites run inside the release image against a
+private database, every count equal to the branch run (one suite first failed
+because of the test preload, not the release — it loaded a module before the
+suite's own Stripe stand-in; re-run without that, equal); the release
+merchant-fe image on the laptop against the live API (still the previous
+backend), 32/32 browser checks on the four demo stores, the same as a baseline
+taken on production just before; the delivery settings backed up on the
+droplet (`/root/backups/delivery-tiers-20261213/`, root only); the loaded
+images' ids on the droplet equal the laptop's. After: backend healthy in about
+3 s, `mcp` healthy with its 17 tools, demo stores up to date (no re-provision),
+merchant-fe healthy, restarts 0, no log errors; storebaze.com 200, www 301,
+the API health 200, control 307; the four demo titles; the Core endpoints; the
+labels endpoint 401 without a session; the Core test alert delivered to both
+addresses. Then the data migration (`scripts/migrateDeliveryTiers.js`, in the
+image): dry run (database `storebaze`; 4 delivery settings, 8 hubs to give one
+distance tier, 4 without a distance unit), `--apply` (4 documents updated), a
+dry run finding nothing, the result compared with the backup document by
+document (only the new `deliveryTiers` and `distanceUnit` differ; `updatedAt`
+and the pre-L1 radius and fee unchanged), and `--apply` again seven minutes
+later (nothing to do). Browser checks on the live demo stores: 40/40
+storefront (the same delivery quotes as before the switch, now with the
+distance unit; Place Order answered by the demo refusal) and 7/7 admin as a
+demo owner (`/admin/delivery` in miles with each hub's one distance at its old
+radius and fee; 20 orders selected on `/admin/orders`, 15 labels and 5
+skipped with their reason, a 15-page 4 × 6 PDF, no door codes; nothing written
+— every other write was blocked in the browser).
+
+`manual-20261212-0550` is the rollback: it reads the pre-L1 radius and fee,
+which the migration left in place and every L1 save keeps as a mirror (the
+distance tiers and unit stay stored and come back with L1). `0554`, `1900`,
+`1855`, `1846`, `1621`, `1606` and `0623` are still on the droplet. No release
+removed.
+
+Before that, production ran `manual-20261212-0550` (2026-12-12, switched
 06:03 UTC), backend (and `mcp`) `6519192` and merchant-fe `2f3f4c4` —
 StoreBaze Shipping Phase 1: the DoorDash integration removed (it never went
 live; no DoorDash data existed). Landing and control-panel alias-tagged from
@@ -643,9 +684,9 @@ collections it touches backed up first on the droplet
 compared with the backup document by document (none changed beyond the removed
 fields); the browser checks again, 56/56.
 
-`manual-20261205-0554` is the rollback: it reads the removed fields as their
+`manual-20261205-0554` was the rollback: it reads the removed fields as their
 defaults, so the clean-up needs no undoing, and the env file differs only by
-commented-out lines. `1900`, `1855`, `1846`, `1621`, `1606` and `0623` are
+commented-out lines. `1900`, `1855`, `1846`, `1621`, `1606` and `0623` were
 still on the droplet (0623 on the owner's instruction until the live Stripe
 test passes). No release removed.
 
@@ -1255,13 +1296,14 @@ configured in production (sign-up offers email only).
   of the launch checklist.
 
 **What the droplet keeps** (since 2026-12-03 — the current and the previous
-release, nothing else; for now also `1900`, `1855`, `1846`, `1621` and `1606`
-and, until the live Stripe test passes, `0623`):
+release, nothing else; for now also `0554`, `1900`, `1855`, `1846`, `1621` and
+`1606` and, until the live Stripe test passes, `0623`):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261212-0550`, all four services | the current release | production runs it (backend, `mcp`, merchant-fe; landing created under `0554`, control-panel under `2302` — same images) |
-| `…:manual-20261205-0554`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-05 (Gemini removed from the landing page) |
+| `…:manual-20261213-0517`, all four services | the current release | production runs it (backend, `mcp`, merchant-fe; landing created under `0554`, control-panel under `2302` — same images) |
+| `…:manual-20261212-0550`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-12 (DoorDash removed) |
+| `…:manual-20261205-0554`, all four services | an earlier release | not removed yet; its backend and merchant-fe images are its own |
 | `…:manual-20261204-1900`, all four services | an earlier release | not removed yet; only its landing image (`049bd2b`) is its own |
 | `…:manual-20261204-1855`, all four services | an earlier release | not removed yet; only its landing image (`0e5cf04`) is its own |
 | `…:manual-20261204-1846`, all four services | an earlier release | not removed yet; only its landing image (`bb154c1`) is its own |
@@ -1273,6 +1315,7 @@ and, until the live Stripe test passes, `0623`):
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261212-doordash` | the backend env before `0550` (with the commented-out DoorDash block) | the environment `0554` ran with |
 | `/root/backups/doordash-cleanup-20261212/` | the orders, stores and delivery settings before and after the DoorDash clean-up | until the owner decides; holds customer data, root only |
+| `/root/backups/delivery-tiers-20261213/` | the delivery settings before and after the distance-tier migration | until the owner decides; holds store hub addresses, root only |
 
 Removed on 2026-12-03: the releases `2030` … `1608` and the CI-built `:latest`
 images (Oct 1 — older than the 2026-10-09 database reset, never a safe
