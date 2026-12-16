@@ -616,8 +616,59 @@ with no rollback.
 | `manual-20261205-0554` | 2026-12-05 | `e3c7bfe` (not rebuilt) | `fb10136` (not rebuilt) | `b7936f0` | `b743ab2` (not rebuilt) |
 | `manual-20261212-0550` | 2026-12-12 | `6519192` (also runs `mcp`) | `2f3f4c4` | `b7936f0` (not rebuilt; `e09130e` changes a comment only) | `b743ab2` (not rebuilt) |
 | `manual-20261213-0517` | 2026-12-13 | `af39460` (also runs `mcp`) | `2d96d4e` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261216-0357` | 2026-12-16 | `8e85b85` (also runs `mcp`) | `b9edd80` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261213-0517`** (2026-12-13, switched
+**Production runs `IMAGE_TAG=manual-20261216-0357`** (2026-12-16, switched
+04:01 UTC). Backend (and `mcp`) `8e85b85`, merchant-fe `b9edd80`: StoreBaze
+Shipping Phases 2 and 3.
+- **What it adds:** the admin Shipping page with the Shippo connection;
+  parcel shipping (zones and rates, the product Shipping card, shipping at
+  checkout, Mark as shipped with tracking); each parcel order line keeps its
+  weight.
+- **What stays off:** parcel shipping until a store turns it on; connecting
+  Shippo for every store (`SHIPPO_CONNECT_STORES` is empty).
+- **Untouched:** landing and control-panel alias-tagged from `0517`, not
+  recreated; Caddy untouched; no migration.
+- **Backend env changed:** backed up to `.env.production.bak-20261216-shippo`,
+  then three keys added:
+  - `SHIPPO_TOKEN_KEYS` (fresh, generated on the droplet, never printed);
+  - `SHIPPO_TOKEN_KEY_CURRENT`;
+  - `SHIPPO_CONNECT_STORES` (empty).
+
+  Key names were compared with the backup; nothing else changed. The Shippo
+  OAuth client id and secret are not set yet: the owner adds them.
+
+Before the switch:
+- the shipping and order suites on the branch, against a private database;
+- inside the release backend image, with no network:
+  - the changed modules loaded on Node 24.24.0;
+  - a malformed `SHIPPO_CONNECT_STORES` stopped the boot (exit 1, the value not
+    printed), and an empty one logged no store allowed;
+  - the Shippo client suite passed (59/59);
+- the merchant-fe bundle carries the API URL and the live publishable key;
+- the loaded images on the droplet are `linux/amd64` with the built commits.
+
+After:
+- backend healthy in about 6 s, logging "Shippo credential keys loaded" and
+  "Shippo stores allowed: 0";
+- `mcp` healthy with its 17 tools; demo stores up to date (no re-provision);
+- merchant-fe healthy in 9 s; restarts 0, no log errors;
+- storebaze.com 200, www 301, the API health 200, control 307;
+- the four demo titles, each store's `shippingAvailable` false;
+- the Core endpoints; the Shippo OAuth routes 400 without their sealed values;
+- as two demo owners (reads only): the Shippo connection not connected and not
+  available, parcel shipping off; `/admin/shipping` rendered at 1440 and 390 px
+  with no overflow and no page errors, every write blocked in the browser.
+
+The Core test alert was not sent this time.
+
+`manual-20261213-0517` is the rollback. What this release stores is additive:
+shipping settings, product shipping details, parcel orders and Shippo
+connections. `0517` knows none of them, and would not update a parcel order
+placed after the switch. Its env needs no change: it ignores the `SHIPPO_*`
+keys.
+
+Before that, production ran `manual-20261213-0517` (2026-12-13, switched
 05:29 UTC), backend (and `mcp`) `af39460` and merchant-fe `2d96d4e` —
 StoreBaze Shipping Phases L1 and L2: local delivery priced by distance tiers
 per hub, and StoreBaze's own printable fulfilment labels (pickup and local
@@ -1296,13 +1347,14 @@ configured in production (sign-up offers email only).
   of the launch checklist.
 
 **What the droplet keeps** (since 2026-12-03 — the current and the previous
-release, nothing else; for now also `0554`, `1900`, `1855`, `1846`, `1621` and
+release, nothing else; for now also `0550`, `0554`, `1900`, `1855`, `1846`, `1621` and
 `1606` and, until the live Stripe test passes, `0623`):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261213-0517`, all four services | the current release | production runs it (backend, `mcp`, merchant-fe; landing created under `0554`, control-panel under `2302` — same images) |
-| `…:manual-20261212-0550`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-12 (DoorDash removed) |
+| `…:manual-20261216-0357`, all four services | the current release | production runs it (backend, `mcp`, merchant-fe; landing created under `0554`, control-panel under `2302` — same images) |
+| `…:manual-20261213-0517`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-13 (Shipping L1 + L2) |
+| `…:manual-20261212-0550`, all four services | an earlier release | not removed yet; the rollback before `0517` (DoorDash removed) |
 | `…:manual-20261205-0554`, all four services | an earlier release | not removed yet; its backend and merchant-fe images are its own |
 | `…:manual-20261204-1900`, all four services | an earlier release | not removed yet; only its landing image (`049bd2b`) is its own |
 | `…:manual-20261204-1855`, all four services | an earlier release | not removed yet; only its landing image (`0e5cf04`) is its own |
@@ -1313,6 +1365,7 @@ release, nothing else; for now also `0554`, `1900`, `1855`, `1846`, `1621` and
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
+| `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261216-shippo` | the backend env before `0357` (no `SHIPPO_*` keys) | the environment `0517` ran with |
 | `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261212-doordash` | the backend env before `0550` (with the commented-out DoorDash block) | the environment `0554` ran with |
 | `/root/backups/doordash-cleanup-20261212/` | the orders, stores and delivery settings before and after the DoorDash clean-up | until the owner decides; holds customer data, root only |
 | `/root/backups/delivery-tiers-20261213/` | the delivery settings before and after the distance-tier migration | until the owner decides; holds store hub addresses, root only |
