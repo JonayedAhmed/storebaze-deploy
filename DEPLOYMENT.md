@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; forty-five releases so far, all end to end as written here,
+**Status.** In use; forty-eight releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -618,8 +618,52 @@ with no rollback.
 | `manual-20261213-0517` | 2026-12-13 | `af39460` (also runs `mcp`) | `2d96d4e` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261216-0357` | 2026-12-16 | `8e85b85` (also runs `mcp`) | `b9edd80` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-0230` | 2026-12-17 | `c1a9df7` (also runs `mcp`) | `d688f7b` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261217-0818` | 2026-12-17 | `11a68c9` (also runs `mcp`) | `7687c84` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261217-0230`** (2026-12-17, switched
+**Production runs `IMAGE_TAG=manual-20261217-0818`** (2026-12-17, switched
+08:23 UTC). Backend (and `mcp`) `11a68c9`, merchant-fe `7687c84`: StoreBaze
+Shipping SHIP-308, SHIP-403 and SHIP-404.
+- **What it adds:** parcels stay within one country
+  (`SHIPPING_CROSS_BORDER` unset means off); on a parcel order, buying a
+  carrier label with the store's own Shippo account, then printing or voiding
+  it.
+- **What stays off:** everything above is reachable only by a store with a
+  Shippo account, and one test store may connect one. A label bought there is
+  real and billed by Shippo to that account.
+- **Untouched:** landing and control-panel alias-tagged from `0230` (after
+  checking each running container uses that image), not recreated. Caddy
+  untouched; no env file changed; no migration. The new `shippinglabels`
+  collection and its indexes were created at start.
+
+Before the switch:
+- on a private database, the shipping suites (the new printing and voiding
+  suite 79/79); the tenant suite's two known delivery-quote failures unchanged;
+- a browser check against a local Shippo stand-in, 25/25;
+- inside the release backend image, with no network: the label routes load on
+  Node 24.24.0;
+- the merchant-fe bundle carries the API URL and the live publishable key;
+- the loaded images on the droplet are `linux/amd64` with the built commits;
+- production held no shipping settings and no parcel order.
+
+After:
+- backend healthy in about 6 s, "Shippo stores allowed: 1"; `mcp` and
+  merchant-fe healthy; restarts 0; no errors in the logs;
+- storebaze.com 200, www 301, the API health 200, control 307; the store
+  titles; the Core endpoints;
+- the four label routes `401` without a session; the two unique label indexes
+  exist; no label exists;
+- in the backend, for the test store, with an order held in memory only: a free
+  rate quote within Canada answered, and one to the United States refused;
+- in a browser as a demo owner, every write blocked: the orders page and
+  `/admin/shipping` with no carrier button, 1440 and 390 px with no overflow
+  and no page errors.
+
+The Core test alert was not sent this time.
+
+`manual-20261217-0230` is the rollback. It ignores the new collection; once a
+label has been bought, rolling back hides it from the admin.
+
+Before that, production ran `manual-20261217-0230` (2026-12-17, switched
 02:33 UTC). Backend (and `mcp`) `c1a9df7`, merchant-fe `d688f7b`: StoreBaze
 Shipping SHIP-401 and SHIP-402 (Phase 4).
 - **What it adds:** packages on the admin Shipping page, and Carrier rates on a
