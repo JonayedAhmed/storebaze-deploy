@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; forty-nine releases so far, all end to end as written here,
+**Status.** In use; fifty releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -620,8 +620,51 @@ with no rollback.
 | `manual-20261217-0230` | 2026-12-17 | `c1a9df7` (also runs `mcp`) | `d688f7b` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-0818` | 2026-12-17 | `11a68c9` (also runs `mcp`) | `7687c84` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-2036` | 2026-12-17 | `14e5834` (also runs `mcp`) | `1c94a2d` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261217-2234` | 2026-12-17 | `3de9821` (also runs `mcp`) | `1c94a2d` (not rebuilt) | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261217-2036`** (2026-12-17, switched
+**Production runs `IMAGE_TAG=manual-20261217-2234`** (2026-12-17, switched
+22:35 UTC). Backend (and `mcp`) `3de9821`: StoreBaze Shipping SHIP-502's saved
+live prices.
+- **What it adds:** live carrier prices are saved in the database
+  (`shippingsavedrates`), each store's own, for six hours, then deleted by
+  MongoDB; no capacity is shared between stores; a store's are deleted when it
+  disconnects Shippo or is purged; an alert to StoreBaze past 100,000.
+- **What stays off:** live rates and parcel shipping in every store; only the one
+  test store may connect Shippo.
+- **Untouched:** merchant-fe, landing and control-panel alias-tagged from `2036`
+  (after checking each running container uses that image), not recreated. Caddy
+  untouched; no env file changed; no migration. The `shippingsavedrates`
+  collection and its two indexes were created at start.
+
+Before the switch:
+- on a private database with the network blocked, the 29 shipping, order and
+  Core suites; the tenant suite's two known delivery-quote failures unchanged;
+- inside the release backend image, with no network: the routes, the new model
+  and its indexes, on Node 24.24.0;
+- the loaded image on the droplet is `linux/amd64` with the built commit.
+
+After:
+- backend answering in about 6 s, "Shippo stores allowed: 1"; `mcp` healthy with
+  its 17 tools; demo stores up to date (no re-provision); restarts 0; no error
+  since the switch;
+- storebaze.com 200, www 301, the API health 200, control 307; the store
+  titles; the Core endpoints; the settings route `401` without a session; the
+  checkout quote answering;
+- `shippingsavedrates` with its indexes (`storeId`; `expiresAt`, TTL 0), empty;
+  live rates off in every store; the test store still connected; no label.
+
+The Core test alert was not sent this time.
+
+**No rollback image on the droplet until the next release.** Once this release
+was verified, the owner had every earlier release removed (2026-12-17): 52 old
+tags (19 images, by name, as in §11.8) and the build cache left by Caddy's
+builds. Disk use fell from 16.97 GB to 8.77 GB (8.20 GB freed). Kept: the four
+images of this release, `storebaze-caddy:local`, the six containers, Caddy's two
+volumes, the uploads, the env files and their backups, and the data backups.
+Rolling back now means rebuilding a commit (§11.4 – §11.5); from the next
+release on, this one is its rollback as usual.
+
+Before that, production ran `manual-20261217-2036` (2026-12-17, switched
 20:38 UTC). Backend (and `mcp`) `14e5834`, merchant-fe `1c94a2d`: StoreBaze
 Shipping SHIP-405, 406, 501, 502 and the access checks of SHIP-601.
 - **What it adds:** tracking of carrier labels (Shippo's webhooks at
@@ -665,9 +708,9 @@ After:
 
 The Core test alert was not sent this time.
 
-`manual-20261217-0818` is the rollback. It ignores what this release adds; once
-a store has a live rate, that store's Shipping settings do not save on `0818`
-until the rate is changed or removed.
+`manual-20261217-0818` was its rollback (removed with the other earlier releases).
+It ignores what `2036` adds; once a store has a live rate, that store's Shipping
+settings do not save on `0818` until the rate is changed or removed.
 
 Before that, production ran `manual-20261217-0818` (2026-12-17, switched
 08:23 UTC). Backend (and `mcp`) `11a68c9`, merchant-fe `7687c84`: StoreBaze
@@ -1893,6 +1936,14 @@ docker ps -a --filter status=exited --filter status=created --format '{{.Names}}
 An untagged image or a stopped container that shows up here is removed by its
 id or name (`docker rmi <id>`, `docker rm <name>`) after reading what it is —
 still no prune, and no container is recreated for a cleanup.
+
+Build cache (left by building `storebaze-caddy:local` on the droplet) holds
+neither images nor volumes: `docker builder du` shows it, and
+`docker builder prune -af` clears it. That is the one prune allowed here.
+
+On 2026-12-17 the owner had every earlier release removed once this one was
+verified (the record of `manual-20261217-2234` above): until the next release
+there is no previous release on the droplet.
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
