@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; forty-eight releases so far, all end to end as written here,
+**Status.** In use; forty-nine releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -619,8 +619,57 @@ with no rollback.
 | `manual-20261216-0357` | 2026-12-16 | `8e85b85` (also runs `mcp`) | `b9edd80` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-0230` | 2026-12-17 | `c1a9df7` (also runs `mcp`) | `d688f7b` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-0818` | 2026-12-17 | `11a68c9` (also runs `mcp`) | `7687c84` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261217-2036` | 2026-12-17 | `14e5834` (also runs `mcp`) | `1c94a2d` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261217-0818`** (2026-12-17, switched
+**Production runs `IMAGE_TAG=manual-20261217-2036`** (2026-12-17, switched
+20:38 UTC). Backend (and `mcp`) `14e5834`, merchant-fe `1c94a2d`: StoreBaze
+Shipping SHIP-405, 406, 501, 502 and the access checks of SHIP-601.
+- **What it adds:** tracking of carrier labels (Shippo's webhooks at
+  `/api/webhooks/shippo/<connection>`, and a job every 10 minutes that also
+  settles unconfirmed purchases and refunds); live carrier rates at checkout, a
+  switch of each merchant's, off by default, with Shippo's possible charges
+  accepted first and a daily limit; a notice about Shippo's fee beside Get rates.
+- **What stays off:** live rates and parcel shipping in every store; only the one
+  test store may connect Shippo.
+- **Untouched:** landing and control-panel alias-tagged from `0818` (after
+  checking each running container uses that image), not recreated. Caddy
+  untouched; no env file changed; no migration. Three label indexes were
+  created at start.
+
+Before the switch:
+- on a private database, the 27 shipping, order and Core suites; the tenant
+  suite's two known delivery-quote failures unchanged;
+- a browser check against a local Shippo stand-in, 32/32;
+- inside the release backend image, with no network: the routes, the webhook
+  address and the live-rate default (off) on Node 24.24.0;
+- the merchant-fe bundle carries the API URL, the live publishable key and the
+  new notice;
+- the loaded images on the droplet are `linux/amd64` with the built commits;
+- no email campaign was being sent.
+
+After:
+- backend answering in about 2 s, "Shippo stores allowed: 1"; `mcp` healthy with
+  its 17 tools; merchant-fe healthy in 6 s; demo stores up to date (no
+  re-provision); restarts 0;
+- storebaze.com 200, www 301, the API health 200, control 307; the store
+  titles; the Core endpoints;
+- the settings and label routes `401` without a session; the webhook address
+  answers `200` to an unknown connection, by design;
+- live rates off in every store, and offered to the test store only;
+- in a browser as two demo owners, every write blocked, 20/20: Shipping, Orders,
+  Events and checkout, 1440 and 390 px with no overflow and no page errors;
+- the label job's first run; no warning or error since the switch, and no
+  webhook address or token in any log;
+- the test store's two tracking webhooks registered with Shippo (free). No
+  price, label or address check was asked of Shippo.
+
+The Core test alert was not sent this time.
+
+`manual-20261217-0818` is the rollback. It ignores what this release adds; once
+a store has a live rate, that store's Shipping settings do not save on `0818`
+until the rate is changed or removed.
+
+Before that, production ran `manual-20261217-0818` (2026-12-17, switched
 08:23 UTC). Backend (and `mcp`) `11a68c9`, merchant-fe `7687c84`: StoreBaze
 Shipping SHIP-308, SHIP-403 and SHIP-404.
 - **What it adds:** parcels stay within one country
