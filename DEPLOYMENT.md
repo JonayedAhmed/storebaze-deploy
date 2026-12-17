@@ -625,7 +625,8 @@ Shipping SHIP-401 and SHIP-402 (Phase 4).
 - **What it adds:** packages on the admin Shipping page, and Carrier rates on a
   parcel order. Both appear only to a store with a Shippo account.
 - **What stays off:** connecting Shippo for every store (`SHIPPO_CONNECT_STORES`
-  is still empty), so no merchant sees either yet. Nothing in it buys a label.
+  was empty at the switch and lists one test store since the env change below),
+  so no merchant sees either. Nothing in it buys a label.
 - **Untouched:** landing and control-panel alias-tagged from `0357` (after
   checking each running container uses that image), not recreated. Caddy
   untouched; no env file changed; no migration.
@@ -658,6 +659,16 @@ The Core test alert was not sent this time.
 
 `manual-20261216-0357` is the rollback. What this release stores is additive
 (`packages` in the shipping settings), and `0357` ignores it.
+
+**Env change, 2026-12-17 04:42 UTC** (same image, no new tag). The backend env
+gained the Shippo OAuth client id and secret, and `SHIPPO_CONNECT_STORES` now
+lists the one test store. The Shippo credential key was replaced by a new key
+version; the old version was removed, since no stored credential used it. The
+new values were checked with the image's own parsers before the switch
+(`docker compose run --rm --no-deps backend`, which reads the env file as
+compose does). Only the backend was recreated: healthy in about 6 s, "Shippo
+stores allowed: 1", no error lines. `mcp` was not recreated: its env has no
+Shippo settings. Every other store still cannot connect Shippo.
 
 Before that, production ran `manual-20261216-0357` (2026-12-16, switched
 04:01 UTC). Backend (and `mcp`) `8e85b85`, merchant-fe `b9edd80`: StoreBaze
