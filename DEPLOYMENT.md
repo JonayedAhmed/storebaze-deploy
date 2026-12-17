@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; fifty releases so far, all end to end as written here,
+**Status.** In use; fifty-one releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -621,8 +621,47 @@ with no rollback.
 | `manual-20261217-0818` | 2026-12-17 | `11a68c9` (also runs `mcp`) | `7687c84` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-2036` | 2026-12-17 | `14e5834` (also runs `mcp`) | `1c94a2d` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-2234` | 2026-12-17 | `3de9821` (also runs `mcp`) | `1c94a2d` (not rebuilt) | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261217-2316` | 2026-12-17 | `e8810d6` (also runs `mcp`) | `1c94a2d` (not rebuilt) | `c38d0f7` | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261217-2234`** (2026-12-17, switched
+**Production runs `IMAGE_TAG=manual-20261217-2316`** (2026-12-17, switched
+23:19 UTC). StoreBaze Shipping's launch (SHIP-603, the owner's decision that
+day): **every store may connect Shippo.** Backend (and `mcp`) `e8810d6`: the
+Terms and Privacy versions `2026-12-17`. Landing `c38d0f7`: shipping on the
+site (`/features`, the home grid and FAQ, `/compare`, the JSON-LD), a new
+`/llms.txt`, and the Terms and Privacy Policy of 2026-12-17 with Shippo.
+- **Env change:** in the backend's env file, `SHIPPO_CONNECT_STORES=*` (it held
+  the one test store). Backup `.env.production.bak-20261217-shippo-all` beside
+  it (mode 600); every other line checked unchanged by hash.
+- **What stays off:** live carrier rates in every store until its administrator
+  turns them on; parcels between countries (`SHIPPING_CROSS_BORDER` unset).
+- **Untouched:** merchant-fe and control-panel alias-tagged from `2234`, not
+  recreated. Caddy untouched; no migration.
+
+Before the switch:
+- the landing build, and a browser check at seven widths (no overflow, no page
+  errors, the new text present);
+- inside the release backend image, with no network: the legal versions, the
+  gate accepting `*` and any store, parcels between countries off, Node 24.24.0;
+- the release landing image run locally: the pages, `llms.txt` (`text/plain`)
+  and the sitemap;
+- the loaded images on the droplet are `linux/amd64` with the built commits.
+
+After:
+- backend answering in about 6 s, "Shippo stores allowed: every store",
+  "Parcels between countries: off"; `mcp` healthy with its 17 tools; landing
+  serving in about 4 s; restarts 0; no error since the switch;
+- storebaze.com 200, www 301, the API health 200, control 307; the four store
+  titles; the Core endpoints; the new landing text through Cloudflare;
+- two demo owners (reads only): the Shippo panel available, not connected,
+  manageable by the owner; live rates off; the demo stores' public
+  `shippingAvailable` and `shippingCrossBorder` false;
+- in the database, counts only: no store with parcel shipping or live rates on
+  yet, the one existing connection unchanged, no label, no parcel order;
+- the Shippo webhook address in no Caddy or backend log line.
+
+Rollback: `manual-20261217-2234` (code), and the env backup above (the gate).
+
+Before that, production ran `manual-20261217-2234` (2026-12-17, switched
 22:35 UTC). Backend (and `mcp`) `3de9821`: StoreBaze Shipping SHIP-502's saved
 live prices.
 - **What it adds:** live carrier prices are saved in the database
@@ -655,8 +694,8 @@ After:
 
 The Core test alert was not sent this time.
 
-**No rollback image on the droplet until the next release.** Once this release
-was verified, the owner had every earlier release removed (2026-12-17): 52 old
+**`2234` had no rollback image on the droplet** (it is now the rollback of
+`2316`). Once it was verified, the owner had every earlier release removed (2026-12-17): 52 old
 tags (19 images, by name, as in §11.8) and the build cache left by Caddy's
 builds. Disk use fell from 16.97 GB to 8.77 GB (8.20 GB freed). Kept: the four
 images of this release, `storebaze-caddy:local`, the six containers, Caddy's two
@@ -1941,9 +1980,9 @@ Build cache (left by building `storebaze-caddy:local` on the droplet) holds
 neither images nor volumes: `docker builder du` shows it, and
 `docker builder prune -af` clears it. That is the one prune allowed here.
 
-On 2026-12-17 the owner had every earlier release removed once this one was
-verified (the record of `manual-20261217-2234` above): until the next release
-there is no previous release on the droplet.
+On 2026-12-17 the owner had every earlier release removed once `2234` was
+verified (its record above); since `manual-20261217-2316`, `2234` is the
+previous release again.
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
