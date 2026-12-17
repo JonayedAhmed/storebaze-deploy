@@ -672,8 +672,11 @@ Shippo settings. Every other store still cannot connect Shippo.
 
 **Env change, 2026-12-17 05:14 UTC** (same image). The test store was deleted
 at the owner's request, so `SHIPPO_CONNECT_STORES` is empty again ("Shippo
-stores allowed: 0"); only the backend was recreated. The new test store's id
-goes in the same way.
+stores allowed: 0"); only the backend was recreated.
+
+**Env change, 2026-12-17 05:36 UTC** (same image). `SHIPPO_CONNECT_STORES`
+lists the recreated test store ("Shippo stores allowed: 1"); only the backend
+was recreated, healthy in about 6 s with no error lines.
 
 Before that, production ran `manual-20261216-0357` (2026-12-16, switched
 04:01 UTC). Backend (and `mcp`) `8e85b85`, merchant-fe `b9edd80`: StoreBaze
