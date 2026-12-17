@@ -4,10 +4,10 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-12-03 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20261203-1838`; the droplet keeps
-> that release and the previous one, `manual-20261203-0905`, as the rollback,
-> and nothing else (§11.8). The GitHub Actions image workflows were removed
+> **Status, 2026-12-17 — production is deployed by hand, as pinned manual
+> releases (§11).** Production runs `manual-20261217-0230`, and
+> `manual-20261216-0357` is the rollback (§11 lists every release; "What the
+> droplet keeps" lists the older ones not yet removed). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
 > retired, kept below as a record. To automate again later, see §11.9.
@@ -617,8 +617,49 @@ with no rollback.
 | `manual-20261212-0550` | 2026-12-12 | `6519192` (also runs `mcp`) | `2f3f4c4` | `b7936f0` (not rebuilt; `e09130e` changes a comment only) | `b743ab2` (not rebuilt) |
 | `manual-20261213-0517` | 2026-12-13 | `af39460` (also runs `mcp`) | `2d96d4e` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261216-0357` | 2026-12-16 | `8e85b85` (also runs `mcp`) | `b9edd80` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261217-0230` | 2026-12-17 | `c1a9df7` (also runs `mcp`) | `d688f7b` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261216-0357`** (2026-12-16, switched
+**Production runs `IMAGE_TAG=manual-20261217-0230`** (2026-12-17, switched
+02:33 UTC). Backend (and `mcp`) `c1a9df7`, merchant-fe `d688f7b`: StoreBaze
+Shipping SHIP-401 and SHIP-402 (Phase 4).
+- **What it adds:** packages on the admin Shipping page, and Carrier rates on a
+  parcel order. Both appear only to a store with a Shippo account.
+- **What stays off:** connecting Shippo for every store (`SHIPPO_CONNECT_STORES`
+  is still empty), so no merchant sees either yet. Nothing in it buys a label.
+- **Untouched:** landing and control-panel alias-tagged from `0357` (after
+  checking each running container uses that image), not recreated. Caddy
+  untouched; no env file changed; no migration.
+
+Before the switch:
+- on a private database, the backend suites, base `ec0105b` then the branch,
+  equal (the new label suite 121/121);
+- a browser check of the new dialog against a local Shippo stand-in, 30/30;
+- inside the release backend image, with no network: the new routes load on
+  Node 24.24.0;
+- the merchant-fe bundle carries the API URL and the live publishable key;
+- the loaded images on the droplet are `linux/amd64` with the built commits.
+
+After:
+- backend healthy in about 6 s, logging "Shippo stores allowed: 0";
+- `mcp` healthy with its 17 tools; demo stores up to date (no re-provision);
+- merchant-fe healthy; restarts 0; no errors in either log;
+- storebaze.com 200, www 301, the API health 200, control 307;
+- the four demo titles, each store's `shippingAvailable` false;
+- the Core endpoints;
+- the three new routes `401` without a session;
+- as two demo owners (reads only): Shippo not connected and not available; no
+  packages; the label screen `404` for an unknown order and `400 NOT_A_PARCEL`
+  for a delivery order;
+- in a browser as the same owners, every write blocked: an order opened with no
+  Carrier rates button, `/admin/shipping` with no Packages card, 1440 and 390 px
+  with no overflow and no page errors.
+
+The Core test alert was not sent this time.
+
+`manual-20261216-0357` is the rollback. What this release stores is additive
+(`packages` in the shipping settings), and `0357` ignores it.
+
+Before that, production ran `manual-20261216-0357` (2026-12-16, switched
 04:01 UTC). Backend (and `mcp`) `8e85b85`, merchant-fe `b9edd80`: StoreBaze
 Shipping Phases 2 and 3.
 - **What it adds:** the admin Shipping page with the Shippo connection;
@@ -1347,13 +1388,14 @@ configured in production (sign-up offers email only).
   of the launch checklist.
 
 **What the droplet keeps** (since 2026-12-03 — the current and the previous
-release, nothing else; for now also `0550`, `0554`, `1900`, `1855`, `1846`, `1621` and
+release, nothing else; for now also `0517`, `0550`, `0554`, `1900`, `1855`, `1846`, `1621` and
 `1606` and, until the live Stripe test passes, `0623`):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261216-0357`, all four services | the current release | production runs it (backend, `mcp`, merchant-fe; landing created under `0554`, control-panel under `2302` — same images) |
-| `…:manual-20261213-0517`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-13 (Shipping L1 + L2) |
+| `…:manual-20261217-0230`, all four services | the current release | production runs it (backend, `mcp`, merchant-fe; landing created under `0554`, control-panel under `2302` — same images) |
+| `…:manual-20261216-0357`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-16 (Shipping Phases 2 + 3) |
+| `…:manual-20261213-0517`, all four services | an earlier release | not removed yet; the rollback before `0357` (Shipping L1 + L2) |
 | `…:manual-20261212-0550`, all four services | an earlier release | not removed yet; the rollback before `0517` (DoorDash removed) |
 | `…:manual-20261205-0554`, all four services | an earlier release | not removed yet; its backend and merchant-fe images are its own |
 | `…:manual-20261204-1900`, all four services | an earlier release | not removed yet; only its landing image (`049bd2b`) is its own |
