@@ -55,14 +55,24 @@
     # acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
 }
 
+# ---------- No "Via: 1.1 Caddy" on responses ---------------------------------
+# Public responses don't name the proxy (public-information review,
+# 2026-12-18). reverse_proxy adds the header to each response; a `header`
+# deletion is deferred until the response is written, so it removes it too.
+(no-via) {
+    header -Via
+}
+
 # ---------- Landing (apex + www) --------------------------------------------
 storebaze.com, www.storebaze.com {
+    import no-via
     encode zstd gzip
     reverse_proxy landing:3000
 }
 
 # ---------- Backend API ------------------------------------------------------
 api.storebaze.com {
+    import no-via
     encode zstd gzip
 
     # Stripe / Resend webhooks need the *raw* body. Caddy proxies
@@ -79,6 +89,7 @@ api.storebaze.com {
 
 # ---------- Control panel (super-admin) -------------------------------------
 control.storebaze.com {
+    import no-via
     encode zstd gzip
     reverse_proxy control-panel:3000
 }
@@ -88,6 +99,7 @@ control.storebaze.com {
 # only those paths are sent to it, so the rest of the API never appears here.
 # The consent page is storebaze.com/connect/* (landing). DNS-only, like api.
 auth.storebaze.com {
+    import no-via
     encode zstd gzip
     @oauth path /oauth/* /.well-known/*
     handle @oauth {
@@ -102,6 +114,7 @@ auth.storebaze.com {
 # Connector URL https://mcp.storebaze.com/mcp (permanent). No `encode`: MCP
 # responses can be event streams, flushed as written. DNS-only, like api.
 mcp.storebaze.com {
+    import no-via
     reverse_proxy mcp:5100
 }
 
@@ -110,6 +123,7 @@ mcp.storebaze.com {
 # Must come AFTER all named hosts. DNS-01 via Cloudflare is scoped HERE
 # (we own this zone; the wildcard cert requires DNS-01).
 *.storebaze.com {
+    import no-via
     tls {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
     }
@@ -123,6 +137,7 @@ mcp.storebaze.com {
 # cert via HTTP-01 (we don't control merchant DNS, so DNS-01 isn't an option).
 # MUST be the last site block.
 :443 {
+    import no-via
     tls {
         on_demand
     }
