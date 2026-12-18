@@ -622,8 +622,52 @@ with no rollback.
 | `manual-20261217-2036` | 2026-12-17 | `14e5834` (also runs `mcp`) | `1c94a2d` | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-2234` | 2026-12-17 | `3de9821` (also runs `mcp`) | `1c94a2d` (not rebuilt) | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-2316` | 2026-12-17 | `e8810d6` (also runs `mcp`) | `1c94a2d` (not rebuilt) | `c38d0f7` | `b743ab2` (not rebuilt) |
+| `manual-20261218-0314` | 2026-12-18 | `08a24db` (also runs `mcp`) | `930306a` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261217-2316`** (2026-12-17, switched
+**Production runs `IMAGE_TAG=manual-20261218-0314`** (2026-12-18, switched
+03:16 UTC). The Hubs and Shipping pages made clearer for a first-time
+merchant (the owner's request of 2026-12-17). Backend (and `mcp`) `08a24db`:
+a hub's parcel shipping can be switched from either page, one setting behind
+both (`PUT /api/shipping/settings/locations/:locationId`). Merchant-fe
+`930306a`: "Delivery" is now **Hubs** in the admin menu (same address
+`/admin/delivery`); each hub shows Pickup, Local delivery and Parcel shipping;
+minimum order and free delivery are set in one place; the map location is
+found from the address on save; errors appear beside each field; the
+Shipping page explains hubs, zones, rates and what the customer pays versus
+the label; features that are off show as neutral notes.
+- **No env change, no migration.** Landing and control-panel alias-tagged from
+  `2316`, not recreated. Caddy untouched.
+- **What stays off:** parcel shipping and live carrier rates in every store
+  until its administrator turns them on; parcels between countries.
+- **Prices unchanged:** the page converts stored minimum/free-delivery amounts
+  without changing what customers pay (checked on every demo store's 90 quotes
+  before and after saving, and on 4,000 generated hubs).
+
+Before the switch:
+- on a private database with the network blocked: the shipping and delivery
+  suites, and the new switch's suite; the four demo stores saved through the
+  new page with all 360 quotes unchanged; both pages at seven widths; the
+  storefront to checkout in the four themes at 1280 and 390;
+- `npm run build`; the merchant-fe bundle holds the production API URL, the
+  Stripe key and the new page text;
+- the loaded images on the droplet are `linux/amd64` with the built commits.
+
+After:
+- backend answering in about 6 s, "Shippo stores allowed: every store",
+  "Parcels between countries: off"; `mcp` healthy with its 17 tools; the
+  storefront answering in about 4 s; restarts 0; no error since the switch;
+- storebaze.com 200, the API health 200, control 307; the four storefronts;
+  the Core endpoints; the new route `401` without a session;
+- two demo owners in a browser with every write blocked, at 1440 and 390: the
+  Hubs page (the menu says Hubs, three services per hub, parcel shipping off)
+  and the Shipping page (the steps, the hubs list, the explainer, the setup
+  list as neutral notes), no overflow, no page error;
+- in the database, counts only: no store with parcel shipping or live rates on,
+  no shipping settings saved yet, no label, no parcel order.
+
+Rollback: `manual-20261217-2316`.
+
+Before that, production ran `manual-20261217-2316` (2026-12-17, switched
 23:19 UTC). StoreBaze Shipping's launch (SHIP-603, the owner's decision that
 day): **every store may connect Shippo.** Backend (and `mcp`) `e8810d6`: the
 Terms and Privacy versions `2026-12-17`. Landing `c38d0f7`: shipping on the
@@ -1981,8 +2025,8 @@ neither images nor volumes: `docker builder du` shows it, and
 `docker builder prune -af` clears it. That is the one prune allowed here.
 
 On 2026-12-17 the owner had every earlier release removed once `2234` was
-verified (its record above); since `manual-20261217-2316`, `2234` is the
-previous release again.
+verified (its record above); since `manual-20261218-0314`, `2316` is the
+previous release (and `2234` the one before).
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
