@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; fifty-one releases so far, all end to end as written here,
+**Status.** In use; fifty-two releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -625,8 +625,43 @@ with no rollback.
 | `manual-20261218-0314` | 2026-12-18 | `08a24db` (also runs `mcp`) | `930306a` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261218-0408` | 2026-12-18 | `08a24db` (not rebuilt) | `b4dc6a1` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261218-0520` | 2026-12-18 | `57bff2b` (also runs `mcp`) | `b62fe82` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261218-0859` | 2026-12-18 | `83a504a` (also runs `mcp`) | `a892095` | `0656538` | `6d63abc` |
 
-**Production runs `IMAGE_TAG=manual-20261218-0520`** (2026-12-18, switched
+**Production runs `IMAGE_TAG=manual-20261218-0859`** (2026-12-18, switched
+09:03 UTC). The public-information review (the owner's request of
+2026-12-18). Landing `0656538`: what both plans include on the pricing cards,
+hello@ and support@ on the site, STOREBAZE INC. in the structured data, the
+sign-up page's sender line under the marketing checkbox, and the Terms,
+Privacy Policy and Acceptable Use Policy of December 18, 2026, each opening
+with "Changes in this version". Backend (and `mcp`) `83a504a`: legal versions
+2026-12-18, platform email replies to support@, no `X-Powered-By`.
+Merchant-fe `a892095` and control-panel `6d63abc`: no `X-Powered-By`. This
+repo `f76865f`: the Caddyfile drops the proxy's `Via` header on every site.
+- **All four services rebuilt; backend, `mcp`, merchant-fe, landing and
+  control-panel recreated.** No env change, no migration. Caddy reloaded from
+  a copy as in §11.11 (validated first; the running config equalled the file
+  on disk; same inode; not restarted).
+
+Before the switch, in the release images with the network blocked: the
+backend's legal versions, the `x-powered-by` switch and the Reply-To (a
+stubbed send: platform email from system@ replies to support@, the contact
+form's own Reply-To kept); the three Next.js images answering without
+`X-Powered-By`; the landing pages' new text, the sign-up line in the bundle,
+the JSON-LD; the merchant-fe bundle holds the production API URL and the
+Stripe key.
+
+After: all six containers healthy, restarts 0, no backend error since the
+switch, demo stores up-to-date: 4, `mcp` with 17 tools; storebaze.com 200, www
+301 to it, the API health 200, control 307, the four storefronts with their
+own titles, the Core endpoints; no `X-Powered-By` or `Via` on storebaze.com,
+api., auth., mcp., control. or a storefront; the three legal pages dated
+December 18, 2026.
+
+Rollback: `manual-20261218-0520` (the Caddyfile has its own backup,
+`Caddyfile.bak-20261218`, §11.11). `0408` is still on the droplet: removing
+it waits for the owner.
+
+Before that, production ran `manual-20261218-0520` (2026-12-18, switched
 05:22 UTC). Shipping zones in use or drafts, and the Shipping page's final
 touches (the owner's request of 2026-12-18). Backend (and `mcp`) `57bff2b`: a
 zone reaches checkout only with somewhere to ship to and a rate that is on,
@@ -2100,7 +2135,8 @@ neither images nor volumes: `docker builder du` shows it, and
 On 2026-12-17 the owner had every earlier release removed once `2234` was
 verified (its record above); on 2026-12-18, once `manual-20261218-0520` was
 verified, `2234`, `2316` and `0314` were removed the same way (the owner's
-request). `0408` is the previous release.
+request). Since `manual-20261218-0859`, `0520` is the previous release; `0408`
+is still there, its removal waiting for the owner.
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
@@ -2138,8 +2174,9 @@ would is outside this procedure and needs its own decision.
 
 ### 11.11 Changing the Caddyfile (reload, never restart)
 
-Done once so far, for StoreBaze Core (2026-12-03: the `auth.` and `mcp.`
-hosts). A Caddyfile change affects every host, so it needs its own approval.
+Done twice so far: for StoreBaze Core (2026-12-03: the `auth.` and `mcp.`
+hosts) and with `manual-20261218-0859` (2026-12-18: no `Via` header). A
+Caddyfile change affects every host, so it needs its own approval.
 
 **The bind-mount trap.** `docker-compose.yml` mounts the single file
 `./Caddyfile` into the container. A bind-mounted *file* follows its inode, not
