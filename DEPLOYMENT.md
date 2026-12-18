@@ -624,8 +624,52 @@ with no rollback.
 | `manual-20261217-2316` | 2026-12-17 | `e8810d6` (also runs `mcp`) | `1c94a2d` (not rebuilt) | `c38d0f7` | `b743ab2` (not rebuilt) |
 | `manual-20261218-0314` | 2026-12-18 | `08a24db` (also runs `mcp`) | `930306a` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261218-0408` | 2026-12-18 | `08a24db` (not rebuilt) | `b4dc6a1` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261218-0520` | 2026-12-18 | `57bff2b` (also runs `mcp`) | `b62fe82` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261218-0408`** (2026-12-18, switched
+**Production runs `IMAGE_TAG=manual-20261218-0520`** (2026-12-18, switched
+05:22 UTC). Shipping zones in use or drafts, and the Shipping page's final
+touches (the owner's request of 2026-12-18). Backend (and `mcp`) `57bff2b`: a
+zone reaches checkout only with somewhere to ship to and a rate that is on,
+named and priced; anything less is saved as a draft and never offered, and a
+draft zone no longer hides its country's rates. Merchant-fe `b62fe82`: each
+zone says "In use" or "Draft" and what it still needs; Cancel and Save
+Settings at the end of the page as on Hubs (the floating save bar removed),
+with a question before leaving with unsaved changes; helper text on the page,
+longer help in "More about …" sections, info buttons only for advanced
+settings, drawn above the sidebar and inside the screen.
+- **Backend, `mcp` and merchant-fe recreated.** Landing and control-panel
+  alias-tagged from `0408`, not recreated. No env change, no migration, Caddy
+  untouched. Stored prices, permissions and the live-rates notice unchanged.
+- **One store's checkout could have changed: none did.** In the database,
+  counts only: one store with shipping settings, its one zone has no rate, so
+  it was not offered before and is a draft now; no flat rate without a price.
+
+Before the switch, on a private database with the network blocked: the
+backend's shipping suites (rates with drafts, settings, live rates, the hub
+switch, domestic parcels, access, orders, parcels, product shipping,
+fulfilment, label purchase, labels, voids, webhooks, reconciliation, the
+connection) and the frontend's mirror of the rate engine; in a browser, drafts
+saved and finished, Cancel, the question before leaving, a stale tab told to
+reload, info buttons by click and by tap in four themes at seven widths;
+`npm run build`; the bundle holds the production API URL, the Stripe key and
+the new page text, and not the old save bar.
+
+After: backend and `mcp` healthy (17 tools), merchant-fe healthy, restarts 0,
+no error since the switch; storebaze.com 200, the API health 200, control 307,
+the four storefronts, the Core endpoints; two demo owners in a browser with
+every write blocked, at 1440 and 390: the menu, the Hubs page, the Shipping
+page with Cancel and Save Settings off until a change, a zone added on the
+page (never saved) marked Draft, an info button on top and inside the screen,
+the question before leaving, Cancel removing the zone; no overflow, no page
+error.
+
+Cleanup after: releases `20261217-2234`, `20261217-2316` and `20261218-0314`
+removed by tag (§11.8), about 1.5 GB of disk; the droplet keeps `0520` and
+`0408`.
+
+Rollback: `manual-20261218-0408`.
+
+Before that, production ran `manual-20261218-0408` (2026-12-18, switched
 04:10 UTC). Merchant-fe `b4dc6a1`: the Shipping page as four steps (shipping
 hubs; zones and rates; packages and labels; checkout preview) with shorter
 labels, info buttons and a save bar that stays in reach; a zone uses all
@@ -2054,8 +2098,9 @@ neither images nor volumes: `docker builder du` shows it, and
 `docker builder prune -af` clears it. That is the one prune allowed here.
 
 On 2026-12-17 the owner had every earlier release removed once `2234` was
-verified (its record above); since `manual-20261218-0408`, `0314` is the
-previous release (then `2316` and `2234`).
+verified (its record above); on 2026-12-18, once `manual-20261218-0520` was
+verified, `2234`, `2316` and `0314` were removed the same way (the owner's
+request). `0408` is the previous release.
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
