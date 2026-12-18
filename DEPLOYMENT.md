@@ -623,8 +623,37 @@ with no rollback.
 | `manual-20261217-2234` | 2026-12-17 | `3de9821` (also runs `mcp`) | `1c94a2d` (not rebuilt) | `b7936f0` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261217-2316` | 2026-12-17 | `e8810d6` (also runs `mcp`) | `1c94a2d` (not rebuilt) | `c38d0f7` | `b743ab2` (not rebuilt) |
 | `manual-20261218-0314` | 2026-12-18 | `08a24db` (also runs `mcp`) | `930306a` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
+| `manual-20261218-0408` | 2026-12-18 | `08a24db` (not rebuilt) | `b4dc6a1` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261218-0314`** (2026-12-18, switched
+**Production runs `IMAGE_TAG=manual-20261218-0408`** (2026-12-18, switched
+04:10 UTC). Merchant-fe `b4dc6a1`: the Shipping page as four steps (shipping
+hubs; zones and rates; packages and labels; checkout preview) with shorter
+labels, info buttons and a save bar that stays in reach; a zone uses all
+shipping hubs or specific ones; Hubs sits above Shipping in the admin menu.
+- **Only merchant-fe recreated.** Backend (and `mcp`), landing and
+  control-panel alias-tagged from `0314`, not recreated. No env change, no
+  migration, Caddy untouched. Saved settings, permissions and the live-rates
+  notice unchanged.
+
+Before the switch, on a private database with the network blocked: the four
+themes at 1440 and 390; both pages from 320 to 1440 with no overflow or page
+error; info buttons by tap; the save bar above the phone tab bar; a stale tab
+told to reload; label-only and shipping staff views; saving through the page
+leaves the stored settings identical; checkout in the four themes; the
+frontend's rate, delivery-amount and pricing checks; `npm run build`; the
+bundle holds the production API URL, the Stripe key and the new page text.
+
+After: the storefront answering in about 4 s, restarts 0; storebaze.com 200,
+the API health 200, control 307, the four storefronts, the Core endpoints;
+two demo owners in a browser with every write blocked, at 1440 and 390: the
+menu reads Storefront, Hubs, Shipping, Payment; the Shipping page's four steps,
+the hubs list, the cost note, the checklist as neutral notes, the Shippo card
+in step 3, an info button opening on screen, no save bar until a change, no
+overflow, no page error.
+
+Rollback: `manual-20261218-0314`.
+
+Before that, production ran `manual-20261218-0314` (2026-12-18, switched
 03:16 UTC). The Hubs and Shipping pages made clearer for a first-time
 merchant (the owner's request of 2026-12-17). Backend (and `mcp`) `08a24db`:
 a hub's parcel shipping can be switched from either page, one setting behind
@@ -2025,8 +2054,8 @@ neither images nor volumes: `docker builder du` shows it, and
 `docker builder prune -af` clears it. That is the one prune allowed here.
 
 On 2026-12-17 the owner had every earlier release removed once `2234` was
-verified (its record above); since `manual-20261218-0314`, `2316` is the
-previous release (and `2234` the one before).
+verified (its record above); since `manual-20261218-0408`, `0314` is the
+previous release (then `2316` and `2234`).
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
