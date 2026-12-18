@@ -4,9 +4,9 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-12-17 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20261217-0230`, and
-> `manual-20261216-0357` is the rollback (§11 lists every release; "What the
+> **Status, 2026-12-18 — production is deployed by hand, as pinned manual
+> releases (§11).** Production runs `manual-20261218-0919`, and
+> `manual-20261218-0859` is the rollback (§11 lists every release; "What the
 > droplet keeps" lists the older ones not yet removed). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; fifty-two releases so far, all end to end as written here,
+**Status.** In use; fifty-three releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -626,8 +626,38 @@ with no rollback.
 | `manual-20261218-0408` | 2026-12-18 | `08a24db` (not rebuilt) | `b4dc6a1` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261218-0520` | 2026-12-18 | `57bff2b` (also runs `mcp`) | `b62fe82` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261218-0859` | 2026-12-18 | `83a504a` (also runs `mcp`) | `a892095` | `0656538` | `6d63abc` |
+| `manual-20261218-0919` | 2026-12-18 | `1ae398b` (also runs `mcp`) | `0d3b16f` | `f416883` | `6d63abc` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261218-0859`** (2026-12-18, switched
+**Production runs `IMAGE_TAG=manual-20261218-0919`** (2026-12-18, switched
+09:24 UTC). StoreBaze Core says what AI apps can do today (the owner's
+request of 2026-12-18): a permission no Core tool uses yet — every
+Make-changes one, and Email marketing — is marked "Coming soon". Backend (and
+`mcp`) `1ae398b`: each scope's `comingSoon`, read from the capability
+registry, in the consent summary, Settings › AI apps and the connection
+email. Merchant-fe `0d3b16f`: Settings › AI apps shows it. Landing `f416883`:
+the consent page shows it, and the marketing copy no longer says "run your
+store" from an AI app.
+- **Backend, merchant-fe and landing rebuilt; backend, `mcp`, merchant-fe and
+  landing recreated;** control-panel alias-tagged from `0859` (the running
+  container's image checked first), not recreated. No env change, no
+  migration, Caddy untouched.
+
+Before the switch: the release images of the landing and merchant-fe run
+locally, the consent page and Settings › AI apps checked in a browser with
+every StoreBaze API answer mocked (1280 and 390 wide: the marks, the wording,
+no sideways scroll, no page errors); the merchant-fe bundle holds the
+production API URL and the Stripe key.
+
+After: all six containers healthy, restarts 0, no error lines since the
+switch, demo stores up-to-date: 4, `mcp` with 17 tools; storebaze.com 200, www
+301 to it, the API health 200, control 307, the four storefronts with their
+own titles, the Core endpoints; the new home-page wording live.
+
+Rollback: `manual-20261218-0859`. The droplet keeps only `0919` and `0859`
+(plus `storebaze-caddy:local`): `0520` and `0408` were removed by tag
+(§11.8), about 1.7 GB of disk.
+
+Before that, production ran `manual-20261218-0859` (2026-12-18, switched
 09:03 UTC). The public-information review (the owner's request of
 2026-12-18). Landing `0656538`: what both plans include on the pricing cards,
 hello@ and support@ on the site, STOREBAZE INC. in the structured data, the
@@ -2136,7 +2166,9 @@ On 2026-12-17 the owner had every earlier release removed once `2234` was
 verified (its record above); on 2026-12-18, once `manual-20261218-0520` was
 verified, `2234`, `2316` and `0314` were removed the same way (the owner's
 request). Since `manual-20261218-0859`, `0520` is the previous release; `0408`
-is still there, its removal waiting for the owner.
+is still there, its removal waiting for the owner. With
+`manual-20261218-0919` (the owner's request) `0520` and `0408` were removed:
+the droplet keeps the current and previous release again.
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
