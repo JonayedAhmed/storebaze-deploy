@@ -4,9 +4,9 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-12-18 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20261218-0919`, and
-> `manual-20261218-0859` is the rollback (§11 lists every release; "What the
+> **Status, 2026-12-19 — production is deployed by hand, as pinned manual
+> releases (§11).** Production runs `manual-20261219-0350`, and
+> `manual-20261218-0919` is the rollback (§11 lists every release; "What the
 > droplet keeps" lists the older ones not yet removed). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; fifty-three releases so far, all end to end as written here,
+**Status.** In use; fifty-four releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -627,8 +627,50 @@ with no rollback.
 | `manual-20261218-0520` | 2026-12-18 | `57bff2b` (also runs `mcp`) | `b62fe82` | `c38d0f7` (not rebuilt) | `b743ab2` (not rebuilt) |
 | `manual-20261218-0859` | 2026-12-18 | `83a504a` (also runs `mcp`) | `a892095` | `0656538` | `6d63abc` |
 | `manual-20261218-0919` | 2026-12-18 | `1ae398b` (also runs `mcp`) | `0d3b16f` | `f416883` | `6d63abc` (not rebuilt) |
+| `manual-20261219-0350` | 2026-12-19 | `590dde5` (also runs `mcp`) | `7812f45` | `f416883` (not rebuilt) | `6d63abc` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261218-0919`** (2026-12-18, switched
+**Production runs `IMAGE_TAG=manual-20261219-0350`** (2026-12-19, switched
+03:53 UTC). The checkout redesign (the owner's request of 2026-12-18).
+Merchant-fe `7812f45`: the checkout page redesigned for every storefront
+(presentation only), the Page Builder's Add block dialog above the preview,
+the tax rate in Order Details (8.25%, not 825.00%). Backend (and `mcp`)
+`590dde5`: the demo seeder writes complete orders — pickup location or
+delivery address, distance, fee, tax — and keeps product, category and hub
+ids from now on; `scripts/seedStudioPresentation.js`, presentation data for
+our own store. No application backend code or schema changed.
+- **Backend and merchant-fe rebuilt; backend, `mcp` and merchant-fe
+  recreated;** landing and control-panel alias-tagged (the running containers'
+  images checked first), not recreated. No env change, no migration, Caddy
+  untouched.
+- **The first boot reseeds the four demo stores** (`DEMO_DATA_VERSION` 3), so
+  their product ids changed once, at this release.
+- **After the switch, by hand:** `scripts/seedStudioPresentation.js` in the
+  backend container, a dry run and then `--apply`. `--apply` again replaces
+  its own rows with a fresh set; `--remove` takes them out. It never runs at
+  boot.
+
+Before the switch: the upgrade rehearsed on a private database (seeded by the
+old release, then booted on the new one twice: demo stores reseeded once, the
+second boot changed no store); the affected stores' documents backed up on the
+droplet; the merchant-fe bundle holds the production API URL and the Stripe
+key.
+
+After: all six containers healthy, restarts 0, no error lines since the
+switch, `mcp` with 17 tools; storebaze.com 200, www 301 to it, the API health
+200, control 307, every storefront with its own title. A per-store fingerprint
+of the whole database before and after: only the demo stores and the Studio
+presentation rows changed, every other store identical. The 172 seeded orders
+checked against their products, variants, customers, hubs, totals, tax and the
+`Order` model. In a browser, with writes blocked: the checkout on five
+storefronts at 1440 and 390, Order Details on the four demo stores, the Add
+block dialog in the three previews.
+
+Rollback: `manual-20261218-0919` (its backend reseeds the demo stores with its
+own data at boot; the Studio presentation rows stay, and need this release's
+script to be removed). The droplet keeps only `0350` and `0919` (plus
+`storebaze-caddy:local`): `0859` was removed by tag (§11.8).
+
+Before that, production ran `manual-20261218-0919` (2026-12-18, switched
 09:24 UTC). StoreBaze Core says what AI apps can do today (the owner's
 request of 2026-12-18): a permission no Core tool uses yet — every
 Make-changes one, and Email marketing — is marked "Coming soon". Backend (and
