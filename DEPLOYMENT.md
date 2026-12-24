@@ -4,9 +4,9 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-12-19 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20261219-0350`, and
-> `manual-20261218-0919` is the rollback (§11 lists every release; "What the
+> **Status, 2026-12-24 — production is deployed by hand, as pinned manual
+> releases (§11).** Production runs `manual-20261224-0718`, and
+> `manual-20261219-0350` is the rollback (§11 lists every release; "What the
 > droplet keeps" lists the older ones not yet removed). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; fifty-four releases so far, all end to end as written here,
+**Status.** In use; 58 releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -628,8 +628,54 @@ with no rollback.
 | `manual-20261218-0859` | 2026-12-18 | `83a504a` (also runs `mcp`) | `a892095` | `0656538` | `6d63abc` |
 | `manual-20261218-0919` | 2026-12-18 | `1ae398b` (also runs `mcp`) | `0d3b16f` | `f416883` | `6d63abc` (not rebuilt) |
 | `manual-20261219-0350` | 2026-12-19 | `590dde5` (also runs `mcp`) | `7812f45` | `f416883` (not rebuilt) | `6d63abc` (not rebuilt) |
+| `manual-20261224-0718` | 2026-12-24 | `58f59ed` (also runs `mcp`) | `87c6652` | `f416883` (not rebuilt) | `6d63abc` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261219-0350`** (2026-12-19, switched
+**Production runs `IMAGE_TAG=manual-20261224-0718`** (2026-12-24, switched
+07:20 UTC). Several shipping accounts, the postal code check and the
+storefront loader (the owner's approval of 2026-12-24). Backend (and `mcp`)
+`58f59ed`: a parcel's postal code must belong to the province or state chosen
+(`56c1014`); carrier labels go through a provider adapter, Shippo the only
+provider (SHIP-701 `c12b41f`, SHIP-702 `dbfc9a1`); the merchant chooses which
+connected accounts are asked for rates (the UPS-free part of SHIP-704,
+`58f59ed`). Merchant-fe `87c6652`: the same in the label dialog (`87c6652`),
+the checkout's postal code messages (`060903e`), and "Loading..." instead of
+the StoreBaze logo for a store without its own (`35514ca`).
+- **Backend and merchant-fe rebuilt; backend, `mcp` and merchant-fe
+  recreated;** landing and control-panel alias-tagged (the running containers'
+  images checked first), not recreated. No env change, no migration, Caddy
+  untouched. Demo stores not reseeded.
+- **One index added at boot:** `shippingconnections` `storeId_1_provider_1`,
+  beside the old `storeId_1`. The old one is dropped later by
+  `scripts/reindexShippingConnections.js` (dry run by default), before a
+  second provider is opened to any store. Not run yet.
+
+Before the switch: the backend's shipping, order, refund, email, account and
+Core suites, and an upgrade and rollback rehearsal, on a private database; the
+release image loaded with the network off (Shippo its only provider, no test
+carrier in it); the merchant-fe bundle holds the production API URL and the
+Stripe key.
+
+During it, asked about once a second: the API answered 502 for a few seconds
+and the storefronts for about one.
+
+After: all six containers healthy, restarts 0, no error lines; storebaze.com
+200, www 301 to it, the API health 200, control 307, the four storefronts with
+their own titles, the Core endpoints, `mcp` with 17 tools; every collection's
+count as before and the index above the only difference. Our own store's Shippo
+connection unchanged, its credential accepted by a free read of Shippo. In a
+browser, on the live pages: a postal code of another province refused at
+checkout; "Loading..." on the stores without a logo, their own logo on the
+others; the label dialog with one account and with three, its API answered by a
+local test backend, since production has one provider and no parcel order.
+
+Rollback: `manual-20261219-0350`, backend, `mcp` and merchant-fe together (the
+new orders page needs the new backend for *Carrier rates*). No data step; the
+added index can stay. It takes back the postal code check and the loader too;
+to keep those, build `56c1014` and `060903e`. The droplet keeps only `0718` and
+`0350` (plus `storebaze-caddy:local`): `0919` was removed by tag (§11.8), about
+0.6 GB of disk.
+
+Before that, production ran `manual-20261219-0350` (2026-12-19, switched
 03:53 UTC). The checkout redesign (the owner's request of 2026-12-18).
 Merchant-fe `7812f45`: the checkout page redesigned for every storefront
 (presentation only), the Page Builder's Add block dialog above the preview,
@@ -2210,7 +2256,8 @@ verified, `2234`, `2316` and `0314` were removed the same way (the owner's
 request). Since `manual-20261218-0859`, `0520` is the previous release; `0408`
 is still there, its removal waiting for the owner. With
 `manual-20261218-0919` (the owner's request) `0520` and `0408` were removed:
-the droplet keeps the current and previous release again.
+the droplet keeps the current and previous release again, and has since
+(`0919` removed on 2026-12-24, once `manual-20261224-0718` was verified).
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
