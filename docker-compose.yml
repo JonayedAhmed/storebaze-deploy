@@ -97,8 +97,9 @@ services:
 
   # ===================================================== MCP GATEWAY =====
   # StoreBaze Core's MCP gateway (mcp.storebaze.com, CORE-004): the backend
-  # image, its own process. Its env file holds the database and public URLs
-  # only — no Stripe, Resend, AI or JWT secrets. No crons run here
+  # image, its own process. Its env file holds the database, the public URLs and
+  # the stock-photo key only — no Stripe, Resend, AI or JWT secrets. The uploads
+  # volume is for images an AI app adds to a page (CORE-602). No crons run here
   # (mcp-server.js refuses to start if one is loaded).
   mcp:
     image: ghcr.io/${GHCR_OWNER}/storebaze-merchant-mt-be:${IMAGE_TAG:-latest}
@@ -107,6 +108,8 @@ services:
     restart: unless-stopped
     env_file:
       - /root/envs/mcp/.env.production
+    volumes:
+      - /root/uploads:/uploads
     expose:
       - "5100"
     mem_limit: 384m

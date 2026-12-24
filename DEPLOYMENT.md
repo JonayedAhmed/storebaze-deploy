@@ -5,8 +5,8 @@ DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
 > **Status, 2026-12-24 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20261224-0718`, and
-> `manual-20261219-0350` is the rollback (§11 lists every release; "What the
+> releases (§11).** Production runs `manual-20261224-2326`, and
+> `manual-20261224-2319` is the rollback (§11 lists every release; "What the
 > droplet keeps" lists the older ones not yet removed). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
@@ -566,7 +566,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; 58 releases so far, all end to end as written here,
+**Status.** In use; 61 releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -629,8 +629,65 @@ with no rollback.
 | `manual-20261218-0919` | 2026-12-18 | `1ae398b` (also runs `mcp`) | `0d3b16f` | `f416883` | `6d63abc` (not rebuilt) |
 | `manual-20261219-0350` | 2026-12-19 | `590dde5` (also runs `mcp`) | `7812f45` | `f416883` (not rebuilt) | `6d63abc` (not rebuilt) |
 | `manual-20261224-0718` | 2026-12-24 | `58f59ed` (also runs `mcp`) | `87c6652` | `f416883` (not rebuilt) | `6d63abc` (not rebuilt) |
+| `manual-20261224-1945` | 2026-12-24 | `7c9ca9e` (also runs `mcp`) | `e601396` | `c0c4760` | `6d63abc` (not rebuilt) |
+| `manual-20261224-2319` | 2026-12-24 | `280aef1` (also runs `mcp`) | `4da03f8` | `65ef657` | `6d63abc` (not rebuilt) |
+| `manual-20261224-2326` | 2026-12-24 | `4e8808a` (also runs `mcp`) | `4da03f8` (not rebuilt) | `65ef657` (not rebuilt) | `6d63abc` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261224-0718`** (2026-12-24, switched
+**Production runs `IMAGE_TAG=manual-20261224-2326`** (2026-12-24, switched
+23:27 UTC). AI apps prepare storefront changes **for every store** (CORE-602,
+the owner's instruction of 2026-12-24), in two steps the same evening:
+- **`manual-20261224-2319`** (23:21 UTC): `CORE_STOREFRONT_EDITING_STORES=*` on
+  the backend and `mcp`. ChatGPT and Claude each see only the file field they can
+  fill, so a picture made or edited in ChatGPT arrives directly. Settings › AI apps
+  explains pictures. The site, Terms and Privacy Policy (dated December 24, 2026)
+  no longer say that AI apps only read. Backend, merchant-fe and landing rebuilt;
+  those and `mcp` recreated.
+- **`manual-20261224-2326`**: Claude gets the one-time upload link at once and
+  sends the file itself. Backend rebuilt; only it and `mcp` recreated.
+- control-panel alias-tagged, Caddy untouched, no migration.
+- **After StoreBaze is in Anthropic's directory** and `mcp.storebaze.com` is an
+  approved file host there: `CORE_CLAUDE_FILE_TRANSFER=on` in the `mcp` env file,
+  recreate `mcp`.
+- **To limit or stop it** without a release: store ids instead of `*` (empty =
+  none) in both env files and recreate `backend mcp`, or at once with the database
+  switch (`scripts/coreSwitch.js`).
+
+Before: the Core, sign-in, tenant, people-security and Page Builder suites on a
+private database. After: six containers healthy, no error lines, 26 tools for every
+store read from the running gateway, every store's live pages and settings
+unchanged (compared), 64 page views without a fault; pictures made and edited in
+both apps sent to a test store and removed again.
+
+**Before it: `manual-20261224-1945`** (2026-12-24, switched
+19:49 UTC). AI apps prepare storefront changes with the Page Builder's own
+functions (CORE-601, CORE-602), **for one test store only** (the owner's
+instruction of 2026-12-24); every other store keeps the 17 read-only tools it
+had. Also, for every store: uploaded pictures show in the Card and Testimonial
+blocks (merchant-fe `0b241cc`), and the connect page says that storefront
+changes wait for the merchant's save (landing `c0c4760`).
+- **Backend, merchant-fe and landing rebuilt; those and `mcp` recreated;**
+  control-panel alias-tagged, not recreated. Caddy untouched. No migration; two
+  new collections (waiting changes, upload links). Demo stores not reseeded.
+- **Env, on the backend and `mcp`:** `CORE_STOREFRONT_EDITING_STORES`, the same
+  store id in both (empty = no store, `*` = every store; a malformed value stops
+  the start). `mcp` also has the backend's `PEXELS_API_KEY`. The files before the
+  change are beside them, `.bak-20261224-core602`.
+- **Compose:** `mcp` mounts `/root/uploads`. Images wait in `/uploads/.incoming`,
+  which is not served (404).
+- **To turn it off** without a release: empty the variable in both files and
+  recreate `backend mcp`, or at once with the database switch
+  (`scripts/coreSwitch.js`). To open it to every store: `*`, only with the
+  owner's word.
+
+Before the switch: the Core, Page Builder, account and campaign suites on a
+private database; an unlisted store's tool list compared with the released code,
+identical; the release images started with a good and a malformed store list, and
+the storefront image browsed against the live API. After: six containers healthy,
+no error lines, the gate read from the running gateway (26 tools for the test
+store, 17 for the others), 48 page views without a fault, the test store's pages
+unchanged.
+
+**Before it: `manual-20261224-0718`** (2026-12-24, switched
 07:20 UTC). Several shipping accounts, the postal code check and the
 storefront loader (the owner's approval of 2026-12-24). Backend (and `mcp`)
 `58f59ed`: a parcel's postal code must belong to the province or state chosen
@@ -2258,6 +2315,10 @@ is still there, its removal waiting for the owner. With
 `manual-20261218-0919` (the owner's request) `0520` and `0408` were removed:
 the droplet keeps the current and previous release again, and has since
 (`0919` removed on 2026-12-24, once `manual-20261224-0718` was verified).
+After `manual-20261224-2326` the older ones (`1945`, `0718`, `20261219-0350`)
+were removed the same day (the owner's request): `2326` and `2319` are kept.
+Removed with them: env copies whose values are all in the current files, a
+Caddyfile copy that is in git, and the apt cache.
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
