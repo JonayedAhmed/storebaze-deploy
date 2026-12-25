@@ -4,10 +4,9 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-12-24 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20261224-2326`, and
-> `manual-20261224-2319` is the rollback (§11 lists every release; "What the
-> droplet keeps" lists the older ones not yet removed). The GitHub Actions image workflows were removed
+> **Status, 2026-12-25 — production is deployed by hand, as pinned manual
+> releases (§11).** Production runs `manual-20261225-0121`, and
+> `manual-20261224-2326` is the rollback (§11 lists every release). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
 > retired, kept below as a record. To automate again later, see §11.9.
@@ -632,8 +631,26 @@ with no rollback.
 | `manual-20261224-1945` | 2026-12-24 | `7c9ca9e` (also runs `mcp`) | `e601396` | `c0c4760` | `6d63abc` (not rebuilt) |
 | `manual-20261224-2319` | 2026-12-24 | `280aef1` (also runs `mcp`) | `4da03f8` | `65ef657` | `6d63abc` (not rebuilt) |
 | `manual-20261224-2326` | 2026-12-24 | `4e8808a` (also runs `mcp`) | `4da03f8` (not rebuilt) | `65ef657` (not rebuilt) | `6d63abc` (not rebuilt) |
+| `manual-20261225-0121` | 2026-12-25 | `1a12016` (also runs `mcp`) | `4da03f8` (not rebuilt) | `1358134` | `6d63abc` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261224-2326`** (2026-12-24, switched
+**Production runs `IMAGE_TAG=manual-20261225-0121`** (2026-12-25, switched
+01:23 UTC; the owner's instruction of 2026-12-24). Two changes for Anthropic's
+directory:
+- the introduction the MCP gateway sends to AI apps says where in StoreBaze admin
+  the merchant does what no tool does, and nothing about the app's other tools;
+- a public help page, `https://storebaze.com/troubleshooting`, in the sitemap and
+  linked from the footer and `/features`.
+- Backend and landing rebuilt; those and `mcp` recreated. merchant-fe and
+  control-panel alias-tagged and not recreated, Caddy untouched, no env change, no
+  migration.
+
+Before: `smokeMcpGateway` 54 and `smokeCoreImages` 125 on a private database, the
+landing build, the page at four widths. After: six containers healthy, no error
+lines, the new introduction and 26 tools for every store read from the running
+gateway, 64 page views without a fault, and a question in Claude answered with the
+right places in the admin. The API answered 13 seconds after the switch.
+
+**Before it: `manual-20261224-2326`** (2026-12-24, switched
 23:27 UTC). AI apps prepare storefront changes **for every store** (CORE-602,
 the owner's instruction of 2026-12-24), in two steps the same evening:
 - **`manual-20261224-2319`** (23:21 UTC): `CORE_STOREFRONT_EDITING_STORES=*` on
@@ -1909,27 +1926,13 @@ configured in production (sign-up offers email only).
   of the launch checklist.
 
 **What the droplet keeps** (since 2026-12-03 — the current and the previous
-release, nothing else; for now also `0517`, `0550`, `0554`, `1900`, `1855`, `1846`, `1621` and
-`1606` and, until the live Stripe test passes, `0623`):
+release, nothing else; checked on 2026-12-25):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261217-0230`, all four services | the current release | production runs it (backend, `mcp`, merchant-fe; landing created under `0554`, control-panel under `2302` — same images) |
-| `…:manual-20261216-0357`, all four services | the previous release | the rollback — ran in production and was verified on 2026-12-16 (Shipping Phases 2 + 3) |
-| `…:manual-20261213-0517`, all four services | an earlier release | not removed yet; the rollback before `0357` (Shipping L1 + L2) |
-| `…:manual-20261212-0550`, all four services | an earlier release | not removed yet; the rollback before `0517` (DoorDash removed) |
-| `…:manual-20261205-0554`, all four services | an earlier release | not removed yet; its backend and merchant-fe images are its own |
-| `…:manual-20261204-1900`, all four services | an earlier release | not removed yet; only its landing image (`049bd2b`) is its own |
-| `…:manual-20261204-1855`, all four services | an earlier release | not removed yet; only its landing image (`0e5cf04`) is its own |
-| `…:manual-20261204-1846`, all four services | an earlier release | not removed yet; only its landing image (`bb154c1`) is its own |
-| `…:manual-20261204-1621`, all four services | an earlier release | not removed yet; only its landing image (`2312069`) is its own |
-| `…:manual-20261204-1606`, all four services | an earlier release | not removed yet; removing it frees nothing (each image is also tagged `1621` or `0623`) |
-| `…:manual-20261204-0623`, all four services | the Stripe test-mode release | kept on the owner's instruction until the live Stripe test passes: the way back to Stripe test mode (with the env-file backups of 2026-12-04). Only its merchant-fe image is its own |
+| `…:manual-20261225-0121`, all four services | the current release | production runs it (merchant-fe and control-panel were created under earlier tags — same images) |
+| `…:manual-20261224-2326`, all four services | the previous release | the rollback |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
-| Docker build cache (~2.6 GB) | from building Caddy (June 2026) | kept on purpose (owner, 2026-10-13): a Caddy rebuild would compile from scratch |
-| `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261203b` | the backend env `0905` ran with (one alert address) | the exact rollback environment |
-| `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261216-shippo` | the backend env before `0357` (no `SHIPPO_*` keys) | the environment `0517` ran with |
-| `/root/envs/storebaze-merchant-mt-be/.env.production.bak-20261212-doordash` | the backend env before `0550` (with the commented-out DoorDash block) | the environment `0554` ran with |
 | `/root/backups/doordash-cleanup-20261212/` | the orders, stores and delivery settings before and after the DoorDash clean-up | until the owner decides; holds customer data, root only |
 | `/root/backups/delivery-tiers-20261213/` | the delivery settings before and after the distance-tier migration | until the owner decides; holds store hub addresses, root only |
 
@@ -2319,6 +2322,15 @@ After `manual-20261224-2326` the older ones (`1945`, `0718`, `20261219-0350`)
 were removed the same day (the owner's request): `2326` and `2319` are kept.
 Removed with them: env copies whose values are all in the current files, a
 Caddyfile copy that is in git, and the apt cache.
+The last env copies (Stripe test mode) followed the same day: no `.bak-*` env
+file is left. After `manual-20261225-0121` was verified, `2319` was removed:
+`20261225-0121` and `2326` are kept.
+
+**Restart, 2026-12-24 23:58 UTC** (the owner's approval), for a newer kernel.
+Before it: the whole database exported and read back (every document identical),
+the uploads and the settings copied off the server (settings encrypted) and
+compared file by file. The API was away for about 23 seconds; all six containers
+came back by themselves with the same images and no log errors.
 
 Rollback returns the **code**, not the data. The backend writes at every
 boot: it marks email campaigns cut off mid-send as interrupted, updates the
