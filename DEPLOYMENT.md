@@ -5,8 +5,8 @@ DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
 > **Status, 2026-12-25 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20261225-0353`, and
-> `manual-20261225-0310` is the rollback (§11 lists every release). The GitHub Actions image workflows were removed
+> releases (§11).** Production runs `manual-20261225-0523`, and
+> `manual-20261225-0353` is the rollback (§11 lists every release). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
 > retired, kept below as a record. To automate again later, see §11.9.
@@ -565,7 +565,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; 64 releases so far, all end to end as written here,
+**Status.** In use; 65 releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -634,9 +634,25 @@ with no rollback.
 | `manual-20261225-0121` | 2026-12-25 | `1a12016` (also runs `mcp`) | `4da03f8` (not rebuilt) | `1358134` | `6d63abc` (not rebuilt) |
 | `manual-20261225-0310` | 2026-12-25 | `673dd76` (also runs `mcp`) | `4da03f8` (not rebuilt) | `6277425` | `6d63abc` (not rebuilt) |
 | `manual-20261225-0353` | 2026-12-25 | `673dd76` (not rebuilt; also runs `mcp`) | `4da03f8` (not rebuilt) | `ae49e90` | `6d63abc` (not rebuilt) |
+| `manual-20261225-0523` | 2026-12-25 | `a4dc0ad` (also runs `mcp`) | `4da03f8` (not rebuilt) | `ae49e90` (not rebuilt) | `6d63abc` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261225-0353`** (2026-12-25, switched
-03:54 UTC; the owner's instruction). Landing only:
+**Production runs `IMAGE_TAG=manual-20261225-0523`** (2026-12-25, switched
+05:24 UTC; the owner's instruction). Grok can connect to every store, like Claude
+and ChatGPT: `grok.com` joins the list of AI apps allowed to sign in.
+- Backend rebuilt; it and `mcp` recreated. merchant-fe, landing and control-panel
+  alias-tagged and not recreated, Caddy untouched, no env change, no migration.
+- Before: the database and the uploads backed up and checked; 16 test suites on
+  private databases, all 26 tools under Grok's identity, and what Claude and ChatGPT
+  receive compared with the release before (the same, plus `grok` as a possible value
+  in one tool's output).
+- After: six containers healthy, no error lines, 26 tools for every store, pages,
+  settings, connections and uploads unchanged (compared), 64 page views without a
+  fault. Sign-in starts for Grok, ChatGPT and Claude; look-alike addresses are refused.
+  The API answered 13 seconds after the switch.
+- A session in the Grok app itself is the owner's to run.
+
+**Before it: `manual-20261225-0353`** (2026-12-25, switched
+03:54 UTC). Landing only:
 `https://storebaze.com/troubleshooting` tells merchants to find StoreBaze in
 Claude's directory, with the address as the fallback. Only `landing` was
 recreated (answering again after 1.2 seconds); the other images were alias-tagged,
@@ -644,7 +660,7 @@ no env change, no migration. Checked: six containers healthy, no error lines, th
 site's pages, the four demo stores, the API and the MCP addresses, and the new page
 on the live site at 1280 and 390 px.
 
-**Before it: `manual-20261225-0310`** (2026-12-25, switched
+**Before that: `manual-20261225-0310`** (2026-12-25, switched
 03:11 UTC). Two small changes:
 - the MCP gateway no longer marks `get_connection_info` as ChatGPT's profile tool,
   which must answer in another shape;
@@ -1958,8 +1974,8 @@ release, nothing else; checked on 2026-12-25):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261225-0353`, all four services | the current release | production runs it (backend, mcp, merchant-fe and control-panel were created under earlier tags — same images) |
-| `…:manual-20261225-0310`, all four services | the previous release | the rollback |
+| `…:manual-20261225-0523`, all four services | the current release | production runs it (merchant-fe, landing and control-panel were created under earlier tags — same images) |
+| `…:manual-20261225-0353`, all four services | the previous release | the rollback |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | `/root/backups/doordash-cleanup-20261212/` | the orders, stores and delivery settings before and after the DoorDash clean-up | until the owner decides; holds customer data, root only |
 | `/root/backups/delivery-tiers-20261213/` | the delivery settings before and after the distance-tier migration | until the owner decides; holds store hub addresses, root only |
@@ -2353,7 +2369,7 @@ Caddyfile copy that is in git, and the apt cache.
 The last env copies (Stripe test mode) followed the same day: no `.bak-*` env
 file is left. After `manual-20261225-0121` was verified, `2319` was removed, and
 `2326` after `manual-20261225-0310`. After `manual-20261225-0353`, `0121` was
-removed: `0353` and `0310` are kept.
+removed, and `0310` after `manual-20261225-0523`: `0523` and `0353` are kept.
 
 **Restart, 2026-12-24 23:58 UTC** (the owner's approval), for a newer kernel.
 Before it: the whole database exported and read back (every document identical),
