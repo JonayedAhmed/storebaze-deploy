@@ -565,7 +565,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; 65 releases so far, all end to end as written here,
+**Status.** In use; 71 releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -635,8 +635,40 @@ with no rollback.
 | `manual-20261225-0310` | 2026-12-25 | `673dd76` (also runs `mcp`) | `4da03f8` (not rebuilt) | `6277425` | `6d63abc` (not rebuilt) |
 | `manual-20261225-0353` | 2026-12-25 | `673dd76` (not rebuilt; also runs `mcp`) | `4da03f8` (not rebuilt) | `ae49e90` | `6d63abc` (not rebuilt) |
 | `manual-20261225-0523` | 2026-12-25 | `a4dc0ad` (also runs `mcp`) | `4da03f8` (not rebuilt) | `ae49e90` (not rebuilt) | `6d63abc` (not rebuilt) |
+| `manual-20261226-0041` | 2026-12-26 | `d954419` (also runs `mcp`) | `9d1585e` | `54ba657` | `6f3bf23` |
+| `manual-20261226-0056` | 2026-12-26 | `d954419` (not rebuilt; also runs `mcp`) | `9d1585e` (not rebuilt) | `786a5cf` | `6f3bf23` (not rebuilt) |
+| `manual-20261226-0113` | 2026-12-26 | `d954419` (not rebuilt; also runs `mcp`) | `55602f2` | `786a5cf` (not rebuilt) | `6f3bf23` (not rebuilt) |
+| `manual-20261226-0340` | 2026-12-26 | `d954419` (not rebuilt; also runs `mcp`) | `55602f2` (not rebuilt) | `fa62e0a` | `6f3bf23` (not rebuilt) |
+| `manual-20261226-0759` | 2026-12-26 | `d954419` (not rebuilt; also runs `mcp`) | `55602f2` (not rebuilt) | `c74c64b` | `6f3bf23` (not rebuilt) |
+| `manual-20261229-0105` | 2026-12-29 | `3d9e325` (also runs `mcp`) | `322cc7f` | `65b3ba0` | `6f3bf23` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261225-0523`** (2026-12-25, switched
+**Production runs `IMAGE_TAG=manual-20261229-0105`** (2026-12-29, switched
+01:07 UTC; the owner's instruction). Muse, Meta's agent app, can connect to every
+store, like Claude, ChatGPT and Grok: `muse.ai` joins the list of AI apps allowed to
+sign in, and the website and Settings › AI apps name it. A refused sign-in is now
+logged with the app and the return address it gave (`authorize refused`).
+- Backend, merchant-fe and landing rebuilt; they and `mcp` recreated. control-panel
+  alias-tagged and not recreated, Caddy untouched, no env change, no migration.
+- Before: the database exported and read twice (identical), the uploads hashed; 16
+  test suites on private databases; a full connection with Muse's own published
+  document (sign-in, consent, renewal, all 26 tools, a step-up, an upload link); what
+  Claude, ChatGPT and Grok receive compared with the release before (the same, plus
+  `muse` as a possible value in one tool's output).
+- After: six containers healthy, no error lines, 26 tools, uploads identical, and of the
+  database only sign-in records and the four theme records (rewritten at every boot)
+  differ. Sign-in starts for all four apps; look-alike and unregistered addresses are
+  refused. The API answered 13 seconds after the switch.
+- One of the first page views got a 520 for one script. The server answered 400 of 400
+  requests in 10 ms and Cloudflare's Toronto location 80 of 80 in under 0.31 s;
+  uncached files through its Montréal location were slow at the time (up to 10 s).
+- A session in the Muse app itself is the owner's to run.
+
+**The five releases of 2026-12-26** are in the table: Launch without AI credits and
+who StoreBaze is for (`0041`), the AI apps video with Grok named on the website
+(`0056`) and in Settings › AI apps (`0113`), and two home page releases (`0340`,
+`0759`).
+
+**Before them: `manual-20261225-0523`** (2026-12-25, switched
 05:24 UTC; the owner's instruction). Grok can connect to every store, like Claude
 and ChatGPT: `grok.com` joins the list of AI apps allowed to sign in.
 - Backend rebuilt; it and `mcp` recreated. merchant-fe, landing and control-panel
@@ -2369,7 +2401,9 @@ Caddyfile copy that is in git, and the apt cache.
 The last env copies (Stripe test mode) followed the same day: no `.bak-*` env
 file is left. After `manual-20261225-0121` was verified, `2319` was removed, and
 `2326` after `manual-20261225-0310`. After `manual-20261225-0353`, `0121` was
-removed, and `0310` after `manual-20261225-0523`: `0523` and `0353` are kept.
+removed, and `0310` after `manual-20261225-0523`. During the releases of 2026-12-26 the
+owner had every earlier release removed; since `manual-20261229-0105` the droplet keeps
+it and `manual-20261226-0759` (the rollback).
 
 **Restart, 2026-12-24 23:58 UTC** (the owner's approval), for a newer kernel.
 Before it: the whole database exported and read back (every document identical),
