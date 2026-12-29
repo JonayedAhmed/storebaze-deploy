@@ -565,7 +565,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; 71 releases so far, all end to end as written here,
+**Status.** In use; 72 releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -641,8 +641,29 @@ with no rollback.
 | `manual-20261226-0340` | 2026-12-26 | `d954419` (not rebuilt; also runs `mcp`) | `55602f2` (not rebuilt) | `fa62e0a` | `6f3bf23` (not rebuilt) |
 | `manual-20261226-0759` | 2026-12-26 | `d954419` (not rebuilt; also runs `mcp`) | `55602f2` (not rebuilt) | `c74c64b` | `6f3bf23` (not rebuilt) |
 | `manual-20261229-0105` | 2026-12-29 | `3d9e325` (also runs `mcp`) | `322cc7f` | `65b3ba0` | `6f3bf23` (not rebuilt) |
+| `manual-20261229-0140` | 2026-12-29 | `7857005` (also runs `mcp`) | `322cc7f` (not rebuilt) | `9fdb229` | `6f3bf23` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261229-0105`** (2026-12-29, switched
+**Production runs `IMAGE_TAG=manual-20261229-0140`** (2026-12-29, switched
+01:41 UTC; the owner's instruction). Muse can register itself, which its custom
+connectors do instead of naming a published document: the owner's first attempt, at
+01:29 UTC on `0105`, never reached the sign-in page. `POST /oauth/register` on
+auth.storebaze.com answers only for Muse's two return addresses, with one fixed public
+id (`storebaze-muse`), and stores nothing. Refused registrations, sign-ins and token
+requests are logged (`docker logs storebaze-backend | grep "core oauth"`).
+- Backend and landing rebuilt; they and `mcp` recreated. merchant-fe and control-panel
+  alias-tagged and not recreated, Caddy untouched, no env change, no migration.
+- Before: the database exported and read twice (identical), the uploads hashed; 16 test
+  suites (1,414 checks); a full connection as Muse with each return address; the MCP
+  SDK's own client, which registers only when it has no published document; the tools and
+  instructions Claude, ChatGPT and Grok receive are identical to the release before.
+- After: healthy, no error lines, uploads identical; only sign-in records and the four
+  theme records (rewritten at every boot) differ in the database. On the live server
+  Claude, ChatGPT and Grok start a sign-in with their own published identity and never
+  register; Muse registers and reaches the approval page; other addresses are refused.
+  The API answered 12 seconds after the switch.
+- A session in the Muse app itself is the owner's to run.
+
+**Before it: `manual-20261229-0105`** (2026-12-29, switched
 01:07 UTC; the owner's instruction). Muse, Meta's agent app, can connect to every
 store, like Claude, ChatGPT and Grok: `muse.ai` joins the list of AI apps allowed to
 sign in, and the website and Settings › AI apps name it. A refused sign-in is now
@@ -2402,8 +2423,8 @@ The last env copies (Stripe test mode) followed the same day: no `.bak-*` env
 file is left. After `manual-20261225-0121` was verified, `2319` was removed, and
 `2326` after `manual-20261225-0310`. After `manual-20261225-0353`, `0121` was
 removed, and `0310` after `manual-20261225-0523`. During the releases of 2026-12-26 the
-owner had every earlier release removed; since `manual-20261229-0105` the droplet keeps
-it and `manual-20261226-0759` (the rollback).
+owner had every earlier release removed; the droplet now keeps
+`manual-20261229-0140`, `manual-20261229-0105` (the rollback) and `manual-20261226-0759`.
 
 **Restart, 2026-12-24 23:58 UTC** (the owner's approval), for a newer kernel.
 Before it: the whole database exported and read back (every document identical),
