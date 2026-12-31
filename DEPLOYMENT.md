@@ -4,9 +4,9 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-12-25 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20261225-0523`, and
-> `manual-20261225-0353` is the rollback (§11 lists every release). The GitHub Actions image workflows were removed
+> **Status, 2026-12-31 — production is deployed by hand, as pinned manual
+> releases (§11).** Production runs `manual-20261231-2242`; no earlier release is
+> kept on the droplet since the change to designs (§11.8; §11 lists every release). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
 > retired, kept below as a record. To automate again later, see §11.9.
@@ -651,8 +651,8 @@ AI apps can add products, with a permission of their own. Four new demo stores.
   change. **With a migration,** so backend and `mcp` were stopped first: the database
   exported, read back and compared (identical), then migrated; a second run found
   nothing to do and only the expected fields had changed. About 43 seconds away.
-- **Going back needs the data too:** the release before cannot read the migrated store
-  settings. The export and the commands are in the project's release plan (docs repository).
+- **No going back:** the release before cannot read the migrated store settings. It was
+  removed the same evening, with the export made for it (the owner's request).
 - The addresses of the first four demo stores forward to the new ones (§11.11).
 - After: healthy, no error lines; every store's main pages on a computer and a phone
   beside photographs taken before; the hosts and storefronts of §11.7; one test alert delivered.
@@ -2037,15 +2037,13 @@ configured in production (sign-up offers email only).
   of the launch checklist.
 
 **What the droplet keeps** (since 2026-12-03 — the current and the previous
-release, nothing else; checked on 2026-12-25):
+release, nothing else; checked on 2026-12-31):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261225-0523`, all four services | the current release | production runs it (merchant-fe, landing and control-panel were created under earlier tags — same images) |
-| `…:manual-20261225-0353`, all four services | the previous release | the rollback |
+| `…:manual-20261231-2242`, all four services | the current release | production runs it |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
-| `/root/backups/doordash-cleanup-20261212/` | the orders, stores and delivery settings before and after the DoorDash clean-up | until the owner decides; holds customer data, root only |
-| `/root/backups/delivery-tiers-20261213/` | the delivery settings before and after the distance-tier migration | until the owner decides; holds store hub addresses, root only |
+| `/root/backups/20261231-after-release/` | the whole database after the release of 2026-12-31, with its tool and a README | the recovery backup; holds customer data, root only |
 
 Removed on 2026-12-03: the releases `2030` … `1608` and the CI-built `:latest`
 images (Oct 1 — older than the 2026-10-09 database reset, never a safe
@@ -2437,8 +2435,10 @@ The last env copies (Stripe test mode) followed the same day: no `.bak-*` env
 file is left. After `manual-20261225-0121` was verified, `2319` was removed, and
 `2326` after `manual-20261225-0310`. After `manual-20261225-0353`, `0121` was
 removed, and `0310` after `manual-20261225-0523`. During the releases of 2026-12-26 the
-owner had every earlier release removed; the droplet now keeps
-`manual-20261231-2242`, `manual-20261229-0140` (the rollback), `manual-20261229-0105` and `manual-20261226-0759`.
+owner had every earlier release removed. On 2026-12-31, once `manual-20261231-2242`
+was verified, the owner had `manual-20261229-0140`, `manual-20261229-0105` and
+`manual-20261226-0759` removed too: **the droplet keeps the current release only, and
+there is no rollback until the next release** (then `2242` is the previous one).
 
 **Restart, 2026-12-24 23:58 UTC** (the owner's approval), for a newer kernel.
 Before it: the whole database exported and read back (every document identical),
@@ -2447,8 +2447,8 @@ compared file by file. The API was away for about 23 seconds; all six containers
 came back by themselves with the same images and no log errors.
 
 Rollback returns the **code**, not the data. The backend writes at every
-boot: it marks email campaigns cut off mid-send as interrupted, updates the
-four theme records, creates any missing subscription plans and add-ons, and
+boot: it marks email campaigns cut off mid-send as interrupted, creates any
+missing subscription plans and add-ons, and
 re-provisions the four demo stores (database rows and demo images under
 `/root/uploads`) whenever its demo-store definition differs from what is
 stored (`SEED_DEMO_STORES`). A rolled-back backend re-provisions them to the
