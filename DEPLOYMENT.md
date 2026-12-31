@@ -565,7 +565,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; 72 releases so far, all end to end as written here,
+**Status.** In use; 73 releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -642,8 +642,22 @@ with no rollback.
 | `manual-20261226-0759` | 2026-12-26 | `d954419` (not rebuilt; also runs `mcp`) | `55602f2` (not rebuilt) | `c74c64b` | `6f3bf23` (not rebuilt) |
 | `manual-20261229-0105` | 2026-12-29 | `3d9e325` (also runs `mcp`) | `322cc7f` | `65b3ba0` | `6f3bf23` (not rebuilt) |
 | `manual-20261229-0140` | 2026-12-29 | `7857005` (also runs `mcp`) | `322cc7f` (not rebuilt) | `9fdb229` | `6f3bf23` (not rebuilt) |
+| `manual-20261231-2242` | 2026-12-31 | `5577409` (also runs `mcp`) | `7f5ce4b` | `f6fc265` | `482a4a2` |
 
-**Production runs `IMAGE_TAG=manual-20261229-0140`** (2026-12-29, switched
+**Production runs `IMAGE_TAG=manual-20261231-2242`** (2026-12-31, switched 22:45 UTC; the
+owner's approval). Themes are gone: a store has a brand and six designs of its own.
+AI apps can add products, with a permission of their own. Four new demo stores.
+- All four images rebuilt, all five app containers recreated, Caddy not restarted, no env
+  change. **With a migration,** so backend and `mcp` were stopped first: the database
+  exported, read back and compared (identical), then migrated; a second run found
+  nothing to do and only the expected fields had changed. About 43 seconds away.
+- **Going back needs the data too:** the release before cannot read the migrated store
+  settings. The export and the commands are in the project's release plan (docs repository).
+- The addresses of the first four demo stores forward to the new ones (§11.11).
+- After: healthy, no error lines; every store's main pages on a computer and a phone
+  beside photographs taken before; the hosts and storefronts of §11.7; one test alert delivered.
+
+**Before it, `manual-20261229-0140`** (2026-12-29, switched
 01:41 UTC; the owner's instruction). Muse can register itself, which its custom
 connectors do instead of naming a published document: the owner's first attempt, at
 01:29 UTC on `0105`, never reached the sign-in page. `POST /oauth/register` on
@@ -2320,7 +2334,7 @@ done
 # expect 200, 200, 200, 307 (to /login)
 
 # storefronts — read the page, not the status
-for s in demo-organic demo-minimal demo-elegant demo-tech; do
+for s in demo-heavyform demo-pulptheory demo-roomtone demo-orvel; do
   printf '%-14s api %s  page: ' "$s" \
     "$(curl -sS -o /dev/null -m 20 -w '%{http_code}' -H "X-Store-Domain: $s" https://api.storebaze.com/api/site-settings)"
   curl -sS -m 20 "https://$s.storebaze.com/" | grep -oE '<title>[^<]*</title>|Store Not Found' | sort -u | tr '\n' ' '; echo
@@ -2424,7 +2438,7 @@ file is left. After `manual-20261225-0121` was verified, `2319` was removed, and
 `2326` after `manual-20261225-0310`. After `manual-20261225-0353`, `0121` was
 removed, and `0310` after `manual-20261225-0523`. During the releases of 2026-12-26 the
 owner had every earlier release removed; the droplet now keeps
-`manual-20261229-0140`, `manual-20261229-0105` (the rollback) and `manual-20261226-0759`.
+`manual-20261231-2242`, `manual-20261229-0140` (the rollback), `manual-20261229-0105` and `manual-20261226-0759`.
 
 **Restart, 2026-12-24 23:58 UTC** (the owner's approval), for a newer kernel.
 Before it: the whole database exported and read back (every document identical),
@@ -2468,8 +2482,9 @@ would is outside this procedure and needs its own decision.
 
 ### 11.11 Changing the Caddyfile (reload, never restart)
 
-Done twice so far: for StoreBaze Core (2026-12-03: the `auth.` and `mcp.`
-hosts) and with `manual-20261218-0859` (2026-12-18: no `Via` header). A
+Done three times so far: for StoreBaze Core (2026-12-03: the `auth.` and `mcp.`
+hosts), with `manual-20261218-0859` (2026-12-18: no `Via` header) and after
+`manual-20261231-2242` (the first four demo stores' addresses forward to the new ones). A
 Caddyfile change affects every host, so it needs its own approval.
 
 **The bind-mount trap.** `docker-compose.yml` mounts the single file

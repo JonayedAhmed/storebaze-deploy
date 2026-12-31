@@ -127,6 +127,20 @@ mcp.storebaze.com {
     tls {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
     }
+
+    # The first four demo stores were replaced; links to them from other
+    # sites go to the new ones. Always to the home page: their products and
+    # articles are gone. Here and not as sites of their own, so they use the
+    # wildcard certificate.
+    @demo-minimal host demo-minimal.storebaze.com
+    redir @demo-minimal https://demo-heavyform.storebaze.com/ 301
+    @demo-organic host demo-organic.storebaze.com
+    redir @demo-organic https://demo-pulptheory.storebaze.com/ 301
+    @demo-tech host demo-tech.storebaze.com
+    redir @demo-tech https://demo-roomtone.storebaze.com/ 301
+    @demo-elegant host demo-elegant.storebaze.com
+    redir @demo-elegant https://demo-orvel.storebaze.com/ 301
+
     encode zstd gzip
     reverse_proxy merchant-fe:3000
 }
