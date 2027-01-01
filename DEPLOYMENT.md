@@ -5,8 +5,8 @@ DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
 > **Status, 2027-01-01 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20270101-0231`; the release before it,
-> `manual-20270101-0113`, is kept as the rollback (§11.8; §11 lists every release). The GitHub Actions image workflows were removed
+> releases (§11).** Production runs `manual-20270101-0254`; the release before it,
+> `manual-20270101-0231`, is kept as the rollback (§11.8; §11 lists every release). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
 > retired, kept below as a record. To automate again later, see §11.9.
@@ -565,7 +565,7 @@ docker compose restart <svc>   # bounce one service
 > 2026-12-03 it is **the** deployment method — the workflows were removed and
 > the CI `:latest` images with them (§11.9 for automating again).
 
-**Status.** In use; 74 releases so far, all end to end as written here,
+**Status.** In use; 75 releases so far, all end to end as written here,
 with no rollback.
 
 | Release | Date | backend | merchant-fe | landing | control-panel |
@@ -646,8 +646,21 @@ with no rollback.
 | `manual-20270101-0100` | 2027-01-01 | `9105af5` (also runs `mcp`) | `b6e5305` | `0d8bb9a` | `482a4a2` (not rebuilt) |
 | `manual-20270101-0113` | 2027-01-01 | `9105af5` (not rebuilt; also runs `mcp`) | `b6e5305` (not rebuilt) | `d26125e` | `482a4a2` (not rebuilt) |
 | `manual-20270101-0231` | 2027-01-01 | `a2e549c` (also runs `mcp`) | `b6e5305` (not rebuilt) | `d26125e` (not rebuilt) | `482a4a2` (not rebuilt) |
+| `manual-20270101-0254` | 2027-01-01 | `f4b5b63` (also runs `mcp`) | `b6e5305` (not rebuilt) | `d26125e` (not rebuilt) | `482a4a2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20270101-0231`** (2027-01-01, switched 02:32 UTC, the evening
+**Production runs `IMAGE_TAG=manual-20270101-0254`** (2027-01-01, switched 03:35 UTC, the evening
+of 2026-12-31 in Toronto; the owner's instruction). The same two products of `demo-heavyform`
+again: one wall for each product, one more colour of the hoodie, new colours of the T-shirt.
+- Backend rebuilt; it and `mcp` recreated, the API away for about 13 seconds. The other three
+  alias-tagged from `0231` after the same check, not recreated. Caddy untouched, no env change,
+  no migration.
+- At its start the backend made that one demo store again; the other three were up to date.
+- A fingerprint of every store's settings, pages, products, categories, articles, orders and codes,
+  and of every uploaded file, was taken before and after: only `demo-heavyform` changed.
+- After: every page of that store, both products in every colour on a computer and a phone, the hosts
+  of §11.7; no error lines. Ten pictures that no document names any more were deleted from its uploads.
+
+**Before it, `manual-20270101-0231`** (2027-01-01, switched 02:32 UTC, the evening
 of 2026-12-31 in Toronto; the owner's instruction). Seven new pictures for two products of the
 demo store `demo-heavyform`: a wall of its own for each colour.
 - Backend rebuilt; it and `mcp` recreated, the API away for about 13 seconds. The other three
@@ -658,7 +671,7 @@ demo store `demo-heavyform`: a wall of its own for each colour.
 - After: both products in every colour and picture on a computer and a phone; the hosts of §11.7; no
   error lines. The two pictures nothing names any more were deleted from the uploads.
 
-**Before it, `manual-20270101-0113`** (2027-01-01, switched 01:14 UTC, the evening
+**Before that, `manual-20270101-0113`** (2027-01-01, switched 01:14 UTC, the evening
 of 2026-12-31 in Toronto; the owner's approval). One sentence in the Terms, §5.7: what a page
 shows after a downgrade when its design came with Scale.
 - Landing rebuilt and recreated (about 2 seconds). The other three alias-tagged from `0100`
@@ -2075,8 +2088,8 @@ release, nothing else; checked on 2027-01-01):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20270101-0231`, all four services | the current release | production runs it |
-| `…:manual-20270101-0113`, all four services | the previous release (three of them the same images) | the rollback (§11.8) |
+| `…:manual-20270101-0254`, all four services | the current release | production runs it |
+| `…:manual-20270101-0231`, all four services | the previous release (three of them the same images) | the rollback (§11.8) |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
 | one folder in `/root/backups/` | the whole database on the evening of 2026-12-31, with its tool and a README | the recovery backup; holds customer data, root only |
 
@@ -2475,7 +2488,8 @@ was verified, the owner had `manual-20261229-0140`, `manual-20261229-0105` and
 `manual-20261226-0759` removed too: **the droplet keeps the current release only, and
 there is no rollback until the next release** (then `2242` is the previous one). That next
 release was `manual-20270101-0100`; after `manual-20270101-0113` was verified, `2242` was
-removed (the owner's request); after `manual-20270101-0231`, `0100` was, and `0113` is the rollback.
+removed (the owner's request); after `manual-20270101-0231`, `0100` was, and
+after `manual-20270101-0254`, `0113`; `0231` is the rollback.
 
 **Restart, 2026-12-24 23:58 UTC** (the owner's approval), for a newer kernel.
 Before it: the whole database exported and read back (every document identical),
