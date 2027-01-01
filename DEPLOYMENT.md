@@ -4,9 +4,9 @@ End-to-end guide for deploying the four StoreBaze services to a single
 DigitalOcean droplet using GitHub Container Registry (GHCR), Docker Compose,
 and Caddy.
 
-> **Status, 2026-12-31 — production is deployed by hand, as pinned manual
-> releases (§11).** Production runs `manual-20261231-2242`; no earlier release is
-> kept on the droplet since the change to designs (§11.8; §11 lists every release). The GitHub Actions image workflows were removed
+> **Status, 2027-01-01 — production is deployed by hand, as pinned manual
+> releases (§11).** Production runs `manual-20270101-0100`; the release before it,
+> `manual-20261231-2242`, is kept as the rollback (§11.8; §11 lists every release). The GitHub Actions image workflows were removed
 > from the four service repos on 2026-12-03 and the CI-built `:latest` images
 > removed from the droplet: the pull-`:latest`-and-restart flow of §4–§5 is
 > retired, kept below as a record. To automate again later, see §11.9.
@@ -643,8 +643,20 @@ with no rollback.
 | `manual-20261229-0105` | 2026-12-29 | `3d9e325` (also runs `mcp`) | `322cc7f` | `65b3ba0` | `6f3bf23` (not rebuilt) |
 | `manual-20261229-0140` | 2026-12-29 | `7857005` (also runs `mcp`) | `322cc7f` (not rebuilt) | `9fdb229` | `6f3bf23` (not rebuilt) |
 | `manual-20261231-2242` | 2026-12-31 | `5577409` (also runs `mcp`) | `7f5ce4b` | `f6fc265` | `482a4a2` |
+| `manual-20270101-0100` | 2027-01-01 | `9105af5` (also runs `mcp`) | `b6e5305` | `0d8bb9a` | `482a4a2` (not rebuilt) |
 
-**Production runs `IMAGE_TAG=manual-20261231-2242`** (2026-12-31, switched 22:45 UTC; the
+**Production runs `IMAGE_TAG=manual-20270101-0100`** (2027-01-01, switched 01:04 UTC, which was
+the evening of 2026-12-31 in Toronto; the owner's instruction). Four storefront designs (Orbit,
+Poster, Stage, Drop) come with the Scale plan alone; the landing says so. 13 unused icons gone.
+- Backend, merchant-fe and landing rebuilt; they and `mcp` recreated, the API away for about
+  13 seconds. control-panel alias-tagged and not recreated, Caddy untouched, no env change,
+  no migration: no store on Launch used one of the four.
+- **Rollback is safe:** nothing stored changed its shape (`manual-20261231-2242`, §11.8).
+- After: healthy, no error lines; every store's public settings identical to those read before;
+  44 shop and product pages on a computer and a phone, previews of the four refused on Launch
+  stores, the two demo stores that show them unchanged; the hosts of §11.7.
+
+**Before it, `manual-20261231-2242`** (2026-12-31, switched 22:45 UTC; the
 owner's approval). Themes are gone: a store has a brand and six designs of its own.
 AI apps can add products, with a permission of their own. Four new demo stores.
 - All four images rebuilt, all five app containers recreated, Caddy not restarted, no env
@@ -657,7 +669,7 @@ AI apps can add products, with a permission of their own. Four new demo stores.
 - After: healthy, no error lines; every store's main pages on a computer and a phone
   beside photographs taken before; the hosts and storefronts of §11.7; one test alert delivered.
 
-**Before it, `manual-20261229-0140`** (2026-12-29, switched
+**Before that, `manual-20261229-0140`** (2026-12-29, switched
 01:41 UTC; the owner's instruction). Muse can register itself, which its custom
 connectors do instead of naming a published document: the owner's first attempt, at
 01:29 UTC on `0105`, never reached the sign-in page. `POST /oauth/register` on
@@ -2037,13 +2049,14 @@ configured in production (sign-up offers email only).
   of the launch checklist.
 
 **What the droplet keeps** (since 2026-12-03 — the current and the previous
-release, nothing else; checked on 2026-12-31):
+release, nothing else; checked on 2027-01-01):
 
 | On the droplet | What it is | Why it stays |
 |---|---|---|
-| `…:manual-20261231-2242`, all four services | the current release | production runs it |
+| `…:manual-20270101-0100`, all four services | the current release | production runs it |
+| `…:manual-20261231-2242`, all four services | the previous release | the rollback (§11.8) |
 | `storebaze-caddy:local` | Caddy, built on the droplet | Caddy runs it |
-| `/root/backups/20261231-after-release/` | the whole database after the release of 2026-12-31, with its tool and a README | the recovery backup; holds customer data, root only |
+| one folder in `/root/backups/` | the whole database on the evening of 2026-12-31, with its tool and a README | the recovery backup; holds customer data, root only |
 
 Removed on 2026-12-03: the releases `2030` … `1608` and the CI-built `:latest`
 images (Oct 1 — older than the 2026-10-09 database reset, never a safe
@@ -2438,7 +2451,8 @@ removed, and `0310` after `manual-20261225-0523`. During the releases of 2026-12
 owner had every earlier release removed. On 2026-12-31, once `manual-20261231-2242`
 was verified, the owner had `manual-20261229-0140`, `manual-20261229-0105` and
 `manual-20261226-0759` removed too: **the droplet keeps the current release only, and
-there is no rollback until the next release** (then `2242` is the previous one).
+there is no rollback until the next release** (then `2242` is the previous one). That next
+release is `manual-20270101-0100`: `2242` is kept beside it.
 
 **Restart, 2026-12-24 23:58 UTC** (the owner's approval), for a newer kernel.
 Before it: the whole database exported and read back (every document identical),
